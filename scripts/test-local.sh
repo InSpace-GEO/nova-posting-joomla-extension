@@ -10,7 +10,7 @@
 # 3. Joomla 4.4: uploads the zip and expects a refusal that leaves nothing behind.
 # 4. Serves the working-tree build, then on each site clicks Check for Updates > Update
 #    and checks versions, schema, kept settings, kept plugin state and the task again.
-# 5. Joomla 6.2: uninstalls through the admin (expects nothing left), installs the working
+# 5. Joomla 6.2: uninstalls through the admin (0.2.0+: the ledger stays, the secrets go), installs the working
 #    tree fresh, and compares its tables with the updated 5.4 site: a fresh install and an
 #    update must end in the same schema and rows (RELEASING.md step 2).
 set -uo pipefail
@@ -111,7 +111,7 @@ for s in $SITES; do
   python3 scripts/joomla_admin.py "$(url "$s")" update pkg_novaposting || fail "$s update reported an error"
   expect_versions "$s" "$TO_VERSION" "after update"
   [[ "$(sql "$s" "SELECT JSON_VALUE(params,'$.site_id') FROM joom_extensions WHERE element='com_novaposting'")" == "test-site-$s" ]] \
-    && pass "$s site ID kept" || fail "$s site ID lost"
+    && pass "$s component options kept" || fail "$s component options lost"
   want=1; [[ "$s" == j54 ]] && want=0
   [[ "$(sql "$s" "SELECT enabled FROM joom_extensions WHERE element='novaposting' AND folder='task'")" == "$want" ]] \
     && pass "$s plugin enabled=$want kept" || fail "$s plugin enabled state changed"
@@ -126,11 +126,22 @@ done
 # ---- uninstall, then a fresh install of the new version ----
 s=j62
 echo "== $s uninstall, then fresh install of $TO_VERSION"
+ledger="$(sql $s "SHOW TABLES LIKE 'joom_novaposting\_setting'")"
+if [[ -n "$ledger" ]]; then   # 0.2.0+: the ledger survives uninstall, the secrets and the on switch do not (ADR-0002)
+  sql $s "INSERT INTO joom_novaposting_setting (name, value) VALUES ('token','x'),('webhook_secret','x'),('enabled','1'),('cursor','123')"
+fi
 pkg_id="$(sql $s "SELECT extension_id FROM joom_extensions WHERE element='pkg_novaposting'")"
 python3 scripts/joomla_admin.py "$(url $s)" uninstall "$pkg_id" || fail "$s uninstall reported an error"
 [[ -z "$(sql $s "SELECT 1 FROM joom_extensions WHERE element IN ('pkg_novaposting','com_novaposting','novaposting')")" ]] \
   && pass "$s uninstall removed all extension rows" || fail "$s uninstall left extension rows"
-[[ -z "$(sql $s "SHOW TABLES LIKE 'joom_novaposting%'")" ]] && pass "$s uninstall dropped our tables" || fail "$s uninstall left tables"
+[[ -z "$(sql $s "SHOW TABLES LIKE 'joom_novaposting\_state'")" ]] && pass "$s uninstall dropped the 0.1.x state table" || fail "$s uninstall left the state table"
+if [[ -n "$ledger" ]]; then
+  [[ "$(sql $s "SELECT GROUP_CONCAT(name ORDER BY name) FROM joom_novaposting_setting")" == "cursor" ]] \
+    && pass "$s uninstall kept the ledger and removed token, webhook secret and on switch" || fail "$s uninstall settings: $(sql $s "SELECT GROUP_CONCAT(name) FROM joom_novaposting_setting")"
+  sql $s "DELETE FROM joom_novaposting_setting"
+else
+  [[ -z "$(sql $s "SHOW TABLES LIKE 'joom_novaposting%'")" ]] && pass "$s uninstall dropped our tables" || fail "$s uninstall left tables"
+fi
 $P exec -T $s test -e administrator/components/com_novaposting && fail "$s uninstall left component files" || pass "$s uninstall removed component files"
 python3 scripts/joomla_admin.py "$(url $s)" install "dist/pkg_novaposting-$TO_VERSION.zip" || fail "$s fresh install reported an error"
 expect_versions "$s" "$TO_VERSION" "after fresh install"

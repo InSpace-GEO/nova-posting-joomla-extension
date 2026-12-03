@@ -7,6 +7,8 @@ Used by scripts/test-local.sh against the Docker test sites. Standard library on
   joomla_admin.py SITE_URL find-updates         System > Update > Extensions > Check for Updates
   joomla_admin.py SITE_URL update ELEMENT       ... select the row for ELEMENT > Update
   joomla_admin.py SITE_URL uninstall EXT_ID     System > Manage > Extensions > Uninstall
+  joomla_admin.py SITE_URL configure JSON       Components > NOVA Posting > Save (JSON = connection form fields)
+  joomla_admin.py SITE_URL check                Components > NOVA Posting > Check deliveries
   joomla_admin.py SITE_URL page QUERY           print the text of an admin page (e.g. option=com_novaposting)
 
 Login comes from JOOMLA_ADMIN_USERNAME / JOOMLA_ADMIN_PASSWORD.
@@ -140,6 +142,17 @@ def main():
     if cmd == "uninstall":  # System > Manage > Extensions > select row > Uninstall
         page = a.get("option=com_installer&view=manage")
         page = a.post({"option": "com_installer", "task": "manage.remove", "cid[]": [args[0]], a.token(page): "1"})
+        return report(page)
+
+    if cmd == "configure":
+        page = a.get("option=com_novaposting")
+        fields = {f"jform[{k}]": str(v) for k, v in json.loads(args[0]).items()}
+        page = a.post({"option": "com_novaposting", "task": "connection.save", a.token(page): "1", **fields})
+        return report(page)
+
+    if cmd == "check":
+        page = a.get("option=com_novaposting")
+        page = a.post({"option": "com_novaposting", "task": "connection.check", a.token(page): "1"})
         return report(page)
 
     if cmd == "page":
