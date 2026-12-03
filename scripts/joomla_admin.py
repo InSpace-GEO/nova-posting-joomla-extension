@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""Drive a Joomla administrator the way a person clicks through it.
+
+Used by scripts/test-local.sh against the Docker test sites. Standard library only.
+
+  joomla_admin.py SITE_URL install ZIP          System > Install > Extensions > Upload Package File
+  joomla_admin.py SITE_URL find-updates         System > Update > Extensions > Check for Updates
+  joomla_admin.py SITE_URL update ELEMENT       ... select the row for ELEMENT > Update
+  joomla_admin.py SITE_URL page QUERY           print the text of an admin page (e.g. option=com_novaposting)
+
+Login comes from JOOMLA_ADMIN_USERNAME / JOOMLA_ADMIN_PASSWORD.
+Prints the messages Joomla shows after the action; exits 1 on an error message.
+"""
+import html
+import http.cookiejar
+import json
+import os
+import re
+import sys
+import urllib.parse
+import urllib.request
+import uuid
+
+TOKEN_RE = re.compile(r'"csrf\.token":"([0-9a-f]{32})"')
+
+
+class Admin:
+    def __init__(self, site):
+        self.base = site.rstrip("/") + "/administrator/index.php"
+        self.opener = urllib.request.build_opener(
+            urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())
+        )
+
+    def get(self, query=""):
+        url = self.base + ("?" + query if query else "")
+        with self.opener.open(url, timeout=120) as r:
+            return r.read().decode("utf-8", "replace")
+
+    def post(self, fields, files=None):
+        if files:
+            boundary = uuid.uuid4().hex
+            body = b""
+            for k, v in fields.items():
+                body += (f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n').encode()
+            for k, path in files.items():
+                with open(path, "rb") as f:
+                    data = f.read()
+                body += (
+                    f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"; '
+                    f'filename="{os.path.basename(path)}"\r\nContent-Type: application/zip\r\n\r\n'
+                ).encode() + data + b"\r\n"
+            body += f"--{boundary}--\r\n".encode()
+            ctype = f"multipart/form-data; boundary={boundary}"
+        else:
+            body = urllib.parse.urlencode(fields, doseq=True).encode()
+            ctype = "application/x-www-form-urlencoded"
+        req = urllib.request.Request(self.base, data=body, headers={"Content-Type": ctype})
+        with self.opener.open(req, timeout=300) as r:
+            return r.read().decode("utf-8", "replace")
+
+    @staticmethod
+    def token(page):
+        m = TOKEN_RE.search(page)
+        if not m:
+            raise SystemExit("no CSRF token on page")
+        return m.group(1)
+
+    def login(self):
+        page = self.get()
+        page = self.post({
+            "username": os.environ.get("JOOMLA_ADMIN_USERNAME", "admin"),
+            "passwd": os.environ["JOOMLA_ADMIN_PASSWORD"],
+            "option": "com_login",
+            "task": "login",
+            "return": "aW5kZXgucGhw",
+            self.token(page): "1",
+        })
+        if 'name="passwd"' in page:
+            raise SystemExit("login failed")
+        return page
+
+
+def messages(page):
+    """Messages Joomla renders after a redirect, as (type, text) pairs."""
+    out = []
+    m = re.search(r'<script type="application/json" class="joomla-script-options[^>]*>(.*?)</script>', page, re.S)
+    if m:
+        try:
+            for kind, texts in (json.loads(m.group(1)).get("joomla.messages") or [{}])[0].items():
+                out += [(kind, re.sub(r"<[^>]+>", " ", t).strip()) for t in texts]
+        except (ValueError, AttributeError, IndexError):
+            pass
+    for kind, body in re.findall(r'<joomla-alert type="(\w+)"[^>]*>(.*?)</joomla-alert>', page, re.S):
+        out.append((kind, " ".join(html.unescape(re.sub(r"<[^>]+>", " ", body)).split())))
+    return out
+
+
+def report(page):
+    msgs = messages(page)
+    for kind, text in msgs:
+        print(f"  [{kind}] {text}")
+    return 1 if any(k in ("error", "danger") for k, _ in msgs) else 0
+
+
+def main():
+    site, cmd, *args = sys.argv[1:]
+    a = Admin(site)
+    a.login()
+
+    if cmd == "install":
+        page = a.get("option=com_installer&view=install")
+        page = a.post(
+            {"installtype": "upload", "task": "install.install", "option": "com_installer", a.token(page): "1"},
+            files={"install_package": args[0]},
+        )
+        return report(page)
+
+    if cmd == "find-updates":
+        page = a.get("option=com_installer&view=update")
+        page = a.get(f"option=com_installer&task=update.find&{a.token(page)}=1")
+        rc = report(page)
+        rows = re.findall(r'name="cid\[\]" value="(\d+)"[\s\S]{0,4000}?</tr>', page)
+        print(f"  update rows offered: {len(rows)}")
+        return rc
+
+    if cmd == "update":
+        page = a.get("option=com_installer&view=update")
+        # each row: checkbox with update_id, then the extension name / element further on
+        ids = []
+        for uid, row in re.findall(r'name="cid\[\]" value="(\d+)"([\s\S]*?)</tr>', page):
+            if args[0] in row or "NOVA Posting" in row:
+                ids.append(uid)
+        if not ids:
+            print(f"  no update row for {args[0]}")
+            return 1
+        page = a.post({"option": "com_installer", "task": "update.update", "cid[]": ids, a.token(page): "1"})
+        return report(page)
+
+    if cmd == "page":
+        page = a.get(args[0])
+        text = re.sub(r"<(script|style)[\s\S]*?</\1>", " ", page)
+        print(" ".join(html.unescape(re.sub(r"<[^>]+>", " ", text)).split()))
+        return report(page)
+
+    raise SystemExit(f"unknown command {cmd}")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

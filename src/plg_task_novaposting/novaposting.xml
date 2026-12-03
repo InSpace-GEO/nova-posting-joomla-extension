@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<extension type="plugin" group="task" method="upgrade">
+    <name>PLG_TASK_NOVAPOSTING</name>
+    <version>@VERSION@</version>
+    <creationDate>@DATE@</creationDate>
+    <author>InSpace</author>
+    <authorUrl>https://inspace.io</authorUrl>
+    <copyright>(C) InSpace</copyright>
+    <license>Proprietary</license>
+    <description>PLG_TASK_NOVAPOSTING_XML_DESCRIPTION</description>
+    <namespace path="src">InSpace\Plugin\Task\NovaPosting</namespace>
+    <files>
+        <folder plugin="novaposting">services</folder>
+        <folder>src</folder>
+        <folder>language</folder>
+    </files>
+</extension>

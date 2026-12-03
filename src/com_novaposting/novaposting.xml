@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<extension type="component" method="upgrade">
+    <name>COM_NOVAPOSTING</name>
+    <version>@VERSION@</version>
+    <creationDate>@DATE@</creationDate>
+    <author>InSpace</author>
+    <authorUrl>https://inspace.io</authorUrl>
+    <copyright>(C) InSpace</copyright>
+    <license>Proprietary</license>
+    <description>COM_NOVAPOSTING_XML_DESCRIPTION</description>
+    <namespace path="src">InSpace\Component\NovaPosting</namespace>
+    <install>
+        <sql>
+            <file driver="mysql" charset="utf8">sql/install.mysql.utf8.sql</file>
+        </sql>
+    </install>
+    <uninstall>
+        <sql>
+            <file driver="mysql" charset="utf8">sql/uninstall.mysql.utf8.sql</file>
+        </sql>
+    </uninstall>
+    <update>
+        <schemas>
+            <schemapath type="mysql">sql/updates/mysql</schemapath>
+        </schemas>
+    </update>
+    <administration>
+        <menu>COM_NOVAPOSTING</menu>
+        <files folder="administrator">
+            <filename>access.xml</filename>
+            <filename>config.xml</filename>
+            <folder>language</folder>
+            <folder>services</folder>
+            <folder>sql</folder>
+            <folder>src</folder>
+            <folder>tmpl</folder>
+        </files>
+    </administration>
+</extension>
