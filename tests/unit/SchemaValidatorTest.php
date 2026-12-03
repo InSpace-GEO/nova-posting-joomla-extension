@@ -77,4 +77,23 @@ final class SchemaValidatorTest extends TestCase
     {
         self::assertFalse(SchemaValidator::matches('^[0-9a-f]{64}$', str_repeat('a', 64) . "\n"));
     }
+
+    public function testItemCountBounds(): void
+    {
+        $validator = new SchemaValidator(['List' => ['type' => 'array', 'items' => ['type' => 'string'], 'minItems' => 1, 'maxItems' => 2]]);
+
+        self::assertNotSame([], $validator->validate('List', []));
+        self::assertSame([], $validator->validate('List', ['a']));
+        self::assertSame([], $validator->validate('List', ['a', 'b']));
+        self::assertNotSame([], $validator->validate('List', ['a', 'b', 'c']));
+    }
+
+    public function testATemplateWithoutFieldsIsRejected(): void
+    {
+        $template = json_decode('{"name":"Blog","page_type":"informative","enabled":true,"definition":{"version":3,"instructions":{"mode":"inherit","text":""},"fields":[],"groups":[]},"mapping":{"version":3}}');
+
+        self::assertNotSame([], $this->validator->validate('PublishingTemplateInputV3', $template));
+        $template->definition->fields = [json_decode('{"id":"f_title","label":"Title","purpose":"Article title","value_type":"text","required":true,"instructions":""}')];
+        self::assertSame([], $this->validator->validate('PublishingTemplateInputV3', $template));
+    }
 }
