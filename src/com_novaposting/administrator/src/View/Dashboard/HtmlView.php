@@ -4,6 +4,7 @@ namespace InSpace\Component\NovaPosting\Administrator\View\Dashboard;
 
 \defined('_JEXEC') or die;
 
+use InSpace\Component\NovaPosting\Administrator\Controller\ConnectionController;
 use InSpace\Component\NovaPosting\Administrator\Core\Runner\PassRunner;
 use InSpace\Component\NovaPosting\Administrator\Core\Runner\Settings;
 use InSpace\Component\NovaPosting\Administrator\Joomla\DbStore;
@@ -54,6 +55,19 @@ class HtmlView extends BaseHtmlView
             'author_id' => $settings->get(Settings::AUTHOR_ID) ?? '',
             'draft_only' => $settings->get(Settings::DRAFT_ONLY) ?? '0',
         ]);
+        // After a failed save, show the form as it was submitted and mark the fields that need attention.
+        // The draft stays for the session (a refresh keeps it) until a save succeeds.
+        $app = Factory::getApplication();
+        $draft = $app->getUserState(ConnectionController::DRAFT);
+
+        if (\is_array($draft)) {
+            $this->form->bind($draft['values']);
+
+            foreach ($draft['invalid'] as $name) {
+                $this->form->setFieldAttribute($name, 'class', 'is-invalid');
+            }
+        }
+
         $this->tokenStored = (string) $settings->get(Settings::TOKEN) !== '';
         $this->secretStored = (string) $settings->get(Settings::WEBHOOK_SECRET) !== '';
         $this->webhookUrl = Uri::root() . 'index.php?option=com_ajax&group=task&plugin=novaposting&format=raw';

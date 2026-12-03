@@ -105,14 +105,33 @@ class LayoutController extends BaseController
         $instructions = trim((string) $this->input->post->get('instructions', '', 'raw'));
 
         if ($example <= 0 || !$this->exampleInCategory($example, $layout['catid'])) {
-            $problems[] = Text::_('COM_NOVAPOSTING_LAYOUT_ERROR_EXAMPLE');
+            $problems['_example'] = Text::_('COM_NOVAPOSTING_LAYOUT_ERROR_EXAMPLE');
         }
 
         if ($problems !== []) {
-            $this->setMessage(implode(' ', $problems), 'error');
+            // Shown again as entered, with the fields that need attention marked (View\Layout).
+            $draft = [];
+
+            foreach ($posted as $key => $rule) {
+                if (isset($destinations[$key]) && \is_array($rule)) {
+                    $draft[$key] = [
+                        'purpose' => (string) ($rule['purpose'] ?? 'unmapped'),
+                        'label' => trim((string) ($rule['label'] ?? '')),
+                        'instructions' => (string) ($rule['instructions'] ?? ''),
+                        'required' => !empty($rule['required']),
+                    ];
+                }
+            }
+
+            $this->app->setUserState(self::draftKey($id), [
+                'rules' => $draft, 'example_id' => $example, 'instructions' => $instructions, 'problems' => $problems,
+            ]);
+            $this->setMessage(Text::plural('COM_NOVAPOSTING_LAYOUT_N_PROBLEMS', \count($problems)), 'error');
 
             return;
         }
+
+        $this->app->setUserState(self::draftKey($id), null);
 
         $changed = $rules !== $layout['rules'] || $example !== $layout['example_id'] || $instructions !== (string) $layout['instructions'];
 
@@ -187,6 +206,12 @@ class LayoutController extends BaseController
         } finally {
             $lock->release();
         }
+    }
+
+    /** User-state key of a layout's unsaved form, kept after a failed save. */
+    public static function draftKey(int $id): string
+    {
+        return 'com_novaposting.layout.' . $id . '.draft';
     }
 
     private function allowed(): bool

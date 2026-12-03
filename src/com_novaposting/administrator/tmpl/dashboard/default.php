@@ -9,6 +9,10 @@ use Joomla\CMS\Router\Route;
 /** @var \InSpace\Component\NovaPosting\Administrator\View\Dashboard\HtmlView $this */
 
 $summary = $this->status['last_run_summary'] !== null ? json_decode((string) $this->status['last_run_summary'], true) : null;
+$this->getDocument()->getWebAssetManager()->addInlineStyle(
+    '#novaposting-status,#novaposting-deliveries{table-layout:fixed;width:100%}'
+    . '#novaposting-status th{width:9rem}#novaposting-status td,#novaposting-deliveries td{overflow-wrap:anywhere}'
+);
 ?>
 <div class="row">
     <div class="col-lg-7">
@@ -33,7 +37,7 @@ $summary = $this->status['last_run_summary'] !== null ? json_decode((string) $th
                 </div>
             </div>
             <input type="hidden" name="task" value="connection.save">
-            <button type="submit" class="btn btn-primary"><?php echo Text::_('JSAVE'); ?></button>
+            <button type="submit" class="btn btn-primary"><?php echo Text::_('JAPPLY'); ?></button>
             <?php echo HTMLHelper::_('form.token'); ?>
         </form>
     </div>
@@ -59,7 +63,13 @@ $summary = $this->status['last_run_summary'] !== null ? json_decode((string) $th
                     <tbody>
                         <tr><th scope="row"><?php echo Text::_('COM_NOVAPOSTING_VERSION'); ?></th><td><?php echo $this->escape($this->version); ?></td></tr>
                         <tr><th scope="row"><?php echo Text::_('COM_NOVAPOSTING_LAST_RUN'); ?></th><td><?php echo $this->escape((string) ($this->status['last_run_at'] ?? '-')); ?> UTC</td></tr>
-                        <tr><th scope="row"><?php echo Text::_('COM_NOVAPOSTING_LAST_RESULT'); ?></th><td><?php echo \is_array($summary) ? $this->escape(json_encode($summary, JSON_UNESCAPED_SLASHES)) : '-'; ?></td></tr>
+                        <tr><th scope="row"><?php echo Text::_('COM_NOVAPOSTING_LAST_RESULT'); ?></th><td id="novaposting-last-result">
+                            <?php if (\is_array($summary)) : ?>
+                                <?php echo Text::sprintf('COM_NOVAPOSTING_SUMMARY_STATUS', $this->escape((string) ($summary['status'] ?? '')), $this->escape((string) ($summary['trigger'] ?? ''))); ?><br>
+                                <?php echo Text::sprintf('COM_NOVAPOSTING_SUMMARY_COUNTS', (int) ($summary['discovered'] ?? 0), (int) ($summary['published'] ?? 0), (int) ($summary['failed'] ?? 0), (int) ($summary['held'] ?? 0)); ?>
+                                <?php if (($summary['message'] ?? '') !== '') : ?><br><span class="text-muted"><?php echo $this->escape((string) $summary['message']); ?></span><?php endif; ?>
+                            <?php else : ?>-<?php endif; ?>
+                        </td></tr>
                         <tr><th scope="row"><?php echo Text::_('COM_NOVAPOSTING_WAKE_PENDING'); ?></th><td><?php echo Text::_($this->status['wake_pending'] === '1' ? 'JYES' : 'JNO'); ?></td></tr>
                         <?php if ($this->status['paused_until'] !== null) : ?>
                             <tr><th scope="row"><?php echo Text::_('COM_NOVAPOSTING_PAUSED_UNTIL'); ?></th><td><?php echo $this->escape((string) $this->status['paused_until']); ?> UTC</td></tr>
@@ -82,7 +92,7 @@ $summary = $this->status['last_run_summary'] !== null ? json_decode((string) $th
             <p><?php echo Text::_('COM_NOVAPOSTING_DELIVERIES_NONE'); ?></p>
         <?php else : ?>
             <table class="table table-sm" id="novaposting-deliveries">
-                <thead><tr><th>ID</th><th><?php echo Text::_('JSTATUS'); ?></th><th><?php echo Text::_('COM_NOVAPOSTING_REASON'); ?></th><th><?php echo Text::_('COM_NOVAPOSTING_UPDATED'); ?></th></tr></thead>
+                <thead><tr><th style="width:40%">ID</th><th><?php echo Text::_('JSTATUS'); ?></th><th><?php echo Text::_('COM_NOVAPOSTING_REASON'); ?></th><th><?php echo Text::_('COM_NOVAPOSTING_UPDATED'); ?></th></tr></thead>
                 <tbody>
                 <?php foreach ($this->deliveries as $row) : ?>
                     <tr>

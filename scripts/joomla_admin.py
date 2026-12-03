@@ -177,6 +177,9 @@ def main():
                     continue
                 fields[f"rules[{key}][{name}]"] = "1" if value is True else str(value)
         page = a.post(fields)
+        # After a failed save the page must show what was entered, with the failing fields marked.
+        typed = [r.get("instructions") for r in spec.get("rules", {}).values() if r.get("instructions")]
+        print(f"  invalid={len(re.findall(r'class=\"[^\"]*is-invalid', page))} kept={'all' if all(html.escape(t) in page for t in typed) else 'missing'}")
         return report(page)
 
     if cmd == "layout-sync":
