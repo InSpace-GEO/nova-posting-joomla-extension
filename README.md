@@ -30,14 +30,16 @@ Updates are clicked through in the admin; see [RELEASING.md](RELEASING.md).
 ## Building
 
 ```sh
-UPDATE_BASE_URL=https://<release host>/<path> ./build.sh   # dist/pkg_novaposting-<version>.zip + dist/updates.xml
+./build.sh   # dist/pkg_novaposting-<version>.zip + dist/updates.xml, for GitHub Releases
 ```
+
+Releases are published as GitHub Releases of this repo; see [RELEASING.md](RELEASING.md). `UPDATE_BASE_URL=<url> ./build.sh` builds for another host instead (the local test uses this).
 
 The version comes from `VERSION`; manifests hold `@VERSION@` / `@UPDATE_SERVER_URL@` placeholders that the build fills.
 
 ## Local testing
 
-`docker-compose.yml` runs four Joomla sites on one MariaDB (admin login `admin` / `nova-local-admin-123`):
+`docker-compose.yml` runs four Joomla sites on one MariaDB, reachable from this machine only (local test login `admin` / `nova-local-admin-123`):
 
 | Service | Joomla / PHP | URL |
 |---|---|---|

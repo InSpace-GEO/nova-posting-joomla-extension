@@ -24,27 +24,27 @@ services:
   j50:
     image: joomla:5.0-php8.1-apache
     environment: { <<: *joomla-env, JOOMLA_DB_NAME: joomla50 }
-    ports: ["8150:80"]
+    ports: ["127.0.0.1:8150:80"]
     depends_on: { db: { condition: service_healthy } }
     extra_hosts: ["host.docker.internal:host-gateway"]
 
   j54:
     image: joomla:5.4-php8.3-apache
     environment: { <<: *joomla-env, JOOMLA_DB_NAME: joomla54 }
-    ports: ["8154:80"]
+    ports: ["127.0.0.1:8154:80"]
     depends_on: { db: { condition: service_healthy } }
     extra_hosts: ["host.docker.internal:host-gateway"]
 
   j62:
     image: joomla:6.2.2-apache
     environment: { <<: *joomla-env, JOOMLA_DB_NAME: joomla62 }
-    ports: ["8162:80"]
+    ports: ["127.0.0.1:8162:80"]
     depends_on: { db: { condition: service_healthy } }
     extra_hosts: ["host.docker.internal:host-gateway"]
 
   j44:
     image: joomla:4.4-php8.1-apache
     environment: { <<: *joomla-env, JOOMLA_DB_NAME: joomla44 }
-    ports: ["8144:80"]
+    ports: ["127.0.0.1:8144:80"]
     depends_on: { db: { condition: service_healthy } }
     extra_hosts: ["host.docker.internal:host-gateway"]
