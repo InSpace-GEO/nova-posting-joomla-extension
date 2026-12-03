@@ -10,6 +10,9 @@
 # 3. Joomla 4.4: uploads the zip and expects a refusal that leaves nothing behind.
 # 4. Serves the working-tree build, then on each site clicks Check for Updates > Update
 #    and checks versions, schema, kept settings, kept plugin state and the task again.
+# 5. Joomla 6.2: uninstalls through the admin (expects nothing left), installs the working
+#    tree fresh, and compares its tables with the updated 5.4 site: a fresh install and an
+#    update must end in the same schema and rows (RELEASING.md step 2).
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -119,6 +122,29 @@ for s in $SITES; do
   run_task "$s" "after update"
   sql "$s" "SELECT CONCAT('  state: ', name, ' = ', value) FROM joom_novaposting_state ORDER BY name"
 done
+
+# ---- uninstall, then a fresh install of the new version ----
+s=j62
+echo "== $s uninstall, then fresh install of $TO_VERSION"
+pkg_id="$(sql $s "SELECT extension_id FROM joom_extensions WHERE element='pkg_novaposting'")"
+python3 scripts/joomla_admin.py "$(url $s)" uninstall "$pkg_id" || fail "$s uninstall reported an error"
+[[ -z "$(sql $s "SELECT 1 FROM joom_extensions WHERE element IN ('pkg_novaposting','com_novaposting','novaposting')")" ]] \
+  && pass "$s uninstall removed all extension rows" || fail "$s uninstall left extension rows"
+[[ -z "$(sql $s "SHOW TABLES LIKE 'joom_novaposting%'")" ]] && pass "$s uninstall dropped our tables" || fail "$s uninstall left tables"
+$P exec -T $s test -e administrator/components/com_novaposting && fail "$s uninstall left component files" || pass "$s uninstall removed component files"
+python3 scripts/joomla_admin.py "$(url $s)" install "dist/pkg_novaposting-$TO_VERSION.zip" || fail "$s fresh install reported an error"
+expect_versions "$s" "$TO_VERSION" "after fresh install"
+[[ "$(sql "$s" "SELECT enabled FROM joom_extensions WHERE element='novaposting' AND folder='task'")" == 1 ]] \
+  && pass "$s plugin enabled on fresh install" || fail "$s plugin not enabled on fresh install"
+dump() { # our tables' definitions and rows, for comparing two sites
+  for t in $(sql "$1" "SHOW TABLES LIKE 'joom_novaposting%'"); do
+    sql "$1" "SHOW CREATE TABLE $t" | sed -E 's/AUTO_INCREMENT=[0-9]+ //'; sql "$1" "SELECT * FROM $t ORDER BY 1"
+  done
+  sql "$1" "SELECT s.version_id FROM joom_schemas s JOIN joom_extensions e USING (extension_id) WHERE e.element='com_novaposting'"
+}
+[[ "$(dump j62)" == "$(dump j54)" ]] && pass "fresh install (j62) and update (j54) end in the same schema and rows" \
+  || { fail "fresh install and update differ"; diff <(dump j54) <(dump j62); }
+run_task "$s" "after fresh install"
 
 echo
 [[ $FAIL == 0 ]] && echo "ALL CHECKS PASSED" || echo "SOME CHECKS FAILED"

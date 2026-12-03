@@ -6,6 +6,7 @@ Used by scripts/test-local.sh against the Docker test sites. Standard library on
   joomla_admin.py SITE_URL install ZIP          System > Install > Extensions > Upload Package File
   joomla_admin.py SITE_URL find-updates         System > Update > Extensions > Check for Updates
   joomla_admin.py SITE_URL update ELEMENT       ... select the row for ELEMENT > Update
+  joomla_admin.py SITE_URL uninstall EXT_ID     System > Manage > Extensions > Uninstall
   joomla_admin.py SITE_URL page QUERY           print the text of an admin page (e.g. option=com_novaposting)
 
 Login comes from JOOMLA_ADMIN_USERNAME / JOOMLA_ADMIN_PASSWORD.
@@ -134,6 +135,11 @@ def main():
             print(f"  no update row for {args[0]}")
             return 1
         page = a.post({"option": "com_installer", "task": "update.update", "cid[]": ids, a.token(page): "1"})
+        return report(page)
+
+    if cmd == "uninstall":  # System > Manage > Extensions > select row > Uninstall
+        page = a.get("option=com_installer&view=manage")
+        page = a.post({"option": "com_installer", "task": "manage.remove", "cid[]": [args[0]], a.token(page): "1"})
         return report(page)
 
     if cmd == "page":
