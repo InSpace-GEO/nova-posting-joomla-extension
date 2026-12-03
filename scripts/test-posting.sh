@@ -137,10 +137,10 @@ for S in j50 j62; do
   check "$S revised content written, article stays published" '[[ $(article "$S" 1001 state) == 1 ]] && article "$S" 1001 introtext | grep -q "Revised text"'
   check "$S fields the revision omits are kept (page title, meta, author alias)" '[[ "$(article "$S" 1001 "CONCAT_WS(\"|\", JSON_VALUE(attribs, \"$.article_page_title\"), metadesc, created_by_alias)")" == "First post | Brand|Short description.|Jane Writer" ]]'
 
-  echo "-- a templated delivery is refused before any write"
+  echo "-- a delivery for a template this site never synced is refused before any write"
   announce 05 1005 '"https://example.test/templated"' '"publish"' '{"field_one":"x"}' '' '{"id":"11111111-2345-4345-8345-23456789abcd","name":"T","page_type":"informative","revision":1,"fields":[],"groups":[]}'
   admin "$S" check >/dev/null
-  check "$S templated delivery -> publication_failed template_not_supported, no article" '[[ $(events_for 05 | jq -r ".[-1].kind + \":\" + (.[-1].reason // \"\" | split(\":\")[0])") == "publication_failed:template_not_supported" && $(articles_for_url "$S" 1005 templated) == 0 ]]'
+  check "$S unknown template -> publication_failed template_revision_unknown, no article" '[[ $(events_for 05 | jq -r ".[-1].kind + \":\" + (.[-1].reason // \"\" | split(\":\")[0])") == "publication_failed:template_revision_unknown" && $(articles_for_url "$S" 1005 templated) == 0 ]]'
 
   echo "-- the Scheduled Task resumes a wake whose pass was lost"
   announce 06 1006 null null '{"title":"Sixth from the backstop","content":"<p>CLI body</p>"}'

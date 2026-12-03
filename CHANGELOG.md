@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0
+
+- V3 layouts (ADR-0003): per NOVA content type, map the article title, text, meta description, browser page
+  title, author alias and public custom fields (text, textarea, editor, URL) from an example article, then sync
+  the layout to NOVA as that content type's default template (crash-safe, never taking over another template).
+- Templated deliveries are written through the layout frozen for their exact template revision; new articles start
+  from the example's captured content; custom fields are read back after saving. Deliveries for templates not
+  synced here, or that differ from the synced revision, are refused before any write.
+
 ## 0.2.0
 
 - Posting-service connector, working like the WordPress and Craft plug-ins with no posting-service change
