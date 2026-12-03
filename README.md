@@ -55,6 +55,8 @@ Stop the sites with `docker compose -p novajoomla down` (add `-v` to delete thei
 
 ## Compatibility notes
 
-- No deprecated Joomla APIs. The one spot where 5.0 and 5.4+ differ is the plugin constructor: 5.0 requires the event dispatcher as first argument, while 5.4+ deprecates passing it (removed in 7.0). `plg_task_novaposting/services/provider.php` detects the signature at runtime.
+- No deprecated Joomla APIs. Checked on 5.4 and 6.2 with **Log Deprecated API** on: our admin page and our plugin add no deprecation messages. The one exception, `CMSPlugin: Use of DispatcherAwareInterface over CMSPlugin`, is logged for every plugin by Joomla's own plugin loader and goes away in 7.0.
+- The one spot where 5.0 and 5.4+ differ is the plugin constructor: 5.0 requires the event dispatcher as first argument, while 5.4+ deprecates passing it (removed in 7.0). `plg_task_novaposting/services/provider.php` detects the signature at runtime.
+- Use `$db->createQuery()` (not `getQuery(true)`) and `$this->getDocument()->getToolbar()` (not `ToolbarHelper` buttons). Both exist from 5.0 on.
 - MySQL/MariaDB only for now. There are no PostgreSQL schema files.
 - `script.php` is kept to PHP 7.2 syntax so an unsupported site shows the refusal message instead of a parse error.

@@ -39,17 +39,17 @@ if [[ -n "$(sql j54 "SELECT 1 FROM joom_extensions WHERE element='pkg_novapostin
 fi
 
 # ---- builds ----
-rm -rf build/from dist && mkdir -p build/from
-git archive "$FROM_REF" | tar -x -C build/from
-FROM_VERSION="$(tr -d '[:space:]' < build/from/VERSION)"
+rm -rf build-from dist && mkdir -p build-from
+git archive "$FROM_REF" | tar -x -C build-from
+FROM_VERSION="$(tr -d '[:space:]' < build-from/VERSION)"
 TO_VERSION="$(tr -d '[:space:]' < VERSION)"
-(cd build/from && ALLOW_LOCAL_UPDATE_URL=1 UPDATE_BASE_URL="$BASE" ./build.sh >/dev/null) || exit 1
-FROM_ZIP="build/from/dist/pkg_novaposting-$FROM_VERSION.zip"
+(cd build-from && ALLOW_LOCAL_UPDATE_URL=1 UPDATE_BASE_URL="$BASE" ./build.sh >/dev/null) || exit 1
+FROM_ZIP="build-from/dist/pkg_novaposting-$FROM_VERSION.zip"
 echo "== from $FROM_REF ($FROM_VERSION) to working tree ($TO_VERSION)"
 [[ "$FROM_VERSION" != "$TO_VERSION" ]] || { echo "VERSION was not bumped"; exit 1; }
 
 # The update server serves dist/. Until the new build, it holds the old release only.
-mkdir -p dist && cp "$FROM_ZIP" build/from/dist/updates.xml dist/
+mkdir -p dist && cp "$FROM_ZIP" build-from/dist/updates.xml dist/
 python3 -m http.server "$PORT" --bind 127.0.0.1 --directory dist >/dev/null 2>&1 &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null' EXIT

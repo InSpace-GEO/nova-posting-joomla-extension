@@ -28,7 +28,7 @@ class HtmlView extends BaseHtmlView
     {
         $db = Factory::getContainer()->get(DatabaseInterface::class);
 
-        $query = $db->getQuery(true)
+        $query = $db->createQuery()
             ->select($db->quoteName(['element', 'manifest_cache']))
             ->from($db->quoteName('#__extensions'))
             ->whereIn($db->quoteName('element'), ['pkg_novaposting', 'com_novaposting', 'novaposting'], ParameterType::STRING);
@@ -41,14 +41,14 @@ class HtmlView extends BaseHtmlView
         $files = Installer::parseXMLInstallFile(JPATH_ADMINISTRATOR . '/components/com_novaposting/novaposting.xml');
         $this->versions['files on disk'] = $files['version'] ?? '?';
 
-        $query = $db->getQuery(true)
+        $query = $db->createQuery()
             ->select($db->quoteName(['name', 'value']))
             ->from($db->quoteName('#__novaposting_state'))
             ->order($db->quoteName('name'));
         $this->state = $db->setQuery($query)->loadObjectList();
 
         ToolbarHelper::title(Text::_('COM_NOVAPOSTING'), 'upload');
-        ToolbarHelper::preferences('com_novaposting');
+        $this->getDocument()->getToolbar()->preferences('com_novaposting');
 
         parent::display($tpl);
     }
