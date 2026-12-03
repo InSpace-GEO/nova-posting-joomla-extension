@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<form>
+    <fieldset name="connection" label="COM_NOVAPOSTING_FIELDSET_CONNECTION">
+        <field name="enabled" type="radio" layout="joomla.form.field.radio.switcher" default="0"
+               label="COM_NOVAPOSTING_FIELD_ENABLED_LABEL" description="COM_NOVAPOSTING_FIELD_ENABLED_DESC">
+            <option value="0">JNO</option>
+            <option value="1">JYES</option>
+        </field>
+        <field name="api_base" type="text" label="COM_NOVAPOSTING_FIELD_API_BASE_LABEL"
+               description="COM_NOVAPOSTING_FIELD_API_BASE_DESC" hint="https://" filter="string" maxlength="255"/>
+        <field name="site_id" type="text" label="COM_NOVAPOSTING_FIELD_SITE_ID_LABEL"
+               description="COM_NOVAPOSTING_FIELD_SITE_ID_DESC" filter="string" maxlength="36"/>
+        <field name="token" type="password" label="COM_NOVAPOSTING_FIELD_TOKEN_LABEL"
+               description="COM_NOVAPOSTING_FIELD_SECRET_KEEP_DESC" filter="raw" autocomplete="off" lock="false"/>
+        <field name="webhook_secret" type="password" label="COM_NOVAPOSTING_FIELD_WEBHOOK_SECRET_LABEL"
+               description="COM_NOVAPOSTING_FIELD_SECRET_KEEP_DESC" filter="raw" autocomplete="off" lock="false"/>
+    </fieldset>
+    <fieldset name="publishing" label="COM_NOVAPOSTING_FIELDSET_PUBLISHING">
+        <field name="category_id" type="category" extension="com_content" published="1"
+               label="COM_NOVAPOSTING_FIELD_CATEGORY_LABEL" description="COM_NOVAPOSTING_FIELD_CATEGORY_DESC">
+            <option value="">JSELECT</option>
+        </field>
+        <field name="author_id" type="user" label="COM_NOVAPOSTING_FIELD_AUTHOR_LABEL"
+               description="COM_NOVAPOSTING_FIELD_AUTHOR_DESC"/>
+        <field name="draft_only" type="radio" layout="joomla.form.field.radio.switcher" default="0"
+               label="COM_NOVAPOSTING_FIELD_DRAFT_ONLY_LABEL" description="COM_NOVAPOSTING_FIELD_DRAFT_ONLY_DESC">
+            <option value="0">JNO</option>
+            <option value="1">JYES</option>
+        </field>
+    </fieldset>
+</form>

@@ -1,6 +1,7 @@
 # Local Joomla test sites for the NOVA Posting extension.
 # j50 = floor (Joomla 5.0 on PHP 8.1), j54 = latest 5.x, j62 = 6.2.2,
 # j44 = Joomla 4.4, used only to prove the installer refuses it.
+# fakenova = a fake posting-service for scripts/test-posting.sh.
 x-joomla-env: &joomla-env
   JOOMLA_DB_HOST: db
   JOOMLA_DB_USER: root
@@ -10,8 +11,18 @@ x-joomla-env: &joomla-env
   JOOMLA_ADMIN_USERNAME: admin
   JOOMLA_ADMIN_PASSWORD: nova-local-admin-123
   JOOMLA_ADMIN_EMAIL: admin@example.test
+  # Lets the extension call the plain-HTTP fake posting-service below. Never set on a real site.
+  NOVA_POSTING_ALLOW_HTTP: "1"
 
 services:
+  # Fake posting-service (tests/fakenova/server.php), reachable from the sites as http://fakenova:8099.
+  fakenova:
+    image: php:8.3-cli
+    command: ["php", "-S", "0.0.0.0:8099", "/fakenova/server.php"]
+    environment: { PHP_CLI_SERVER_WORKERS: "4" }
+    volumes: ["./tests/fakenova:/fakenova:ro"]
+    ports: ["127.0.0.1:8097:8099"]
+
   db:
     image: mariadb:11.4
     environment:

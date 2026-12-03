@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.0
+
+- Posting-service connector, working like the WordPress and Craft plug-ins with no posting-service change
+  (ADR-0002): signed `content.ready` webhook, **Check deliveries**, and the Scheduled Task "NOVA Posting -
+  deliveries" as backstop (created at install); delivery feed, exact snapshot checks, `received_complete` /
+  `publication_succeeded` / `publication_failed`, replay and crash recovery.
+- Deliveries without a template become com_content articles (one per NOVA page and language). Deliveries with
+  a template are refused with `template_not_supported` until layout mapping lands.
+- Connection screen with encrypted token and webhook secret; nothing is sent to NOVA until Enabled is on.
+- Uninstall keeps the connector ledger and removes the secrets.
+
 ## 0.1.1
 
 - Update-path test release: adds schema step `schema_0_1_1` and changes the status page text. No functional change.
