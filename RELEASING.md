@@ -50,6 +50,6 @@ Joomla has no downgrade through the update server. To undo a bad release, ship a
 
 ## Local test builds
 
-`scripts/test-local.sh` builds with `UPDATE_BASE_URL=http://host.docker.internal:8099` and serves `dist/` to the Docker sites. `build.sh` only accepts such a URL with `ALLOW_LOCAL_UPDATE_URL=1`, and a release build (no `UPDATE_BASE_URL`) always points at GitHub, so a test build can't be released by accident. Rebuild with `./build.sh` before `gh release create`.
+`scripts/test-local.sh` builds with `UPDATE_BASE_URL=http://host.docker.internal:8099` and serves `dist/` to the Docker sites. `build.sh` only accepts such a URL with `ALLOW_LOCAL_UPDATE_URL=1`, and a build without `UPDATE_BASE_URL` always points at GitHub. Nothing stops someone uploading a test build's `dist/` by hand, so always rebuild with `./build.sh` (step 7) and check its printed URLs before `gh release create`.
 
 If downloads should ever need a per-client key, Joomla supports a **download key** (`<dlid>` in the manifest; the admin enters the key under Update Sites). That needs a host that checks the key, so not GitHub Releases.

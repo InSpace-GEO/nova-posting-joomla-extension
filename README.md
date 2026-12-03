@@ -3,7 +3,7 @@
 Joomla extension that will publish approved NOVA content into Joomla articles (NOVA-1441).
 **This version only proves installation and updates.** It does not talk to NOVA yet.
 
-Supports **Joomla 5.x and 6.x on PHP 8.1 or newer.** Sites on older Joomla versions have to upgrade first.
+Supports **Joomla 5.x and 6.x on PHP 8.1 or newer** ([ADR-0001](docs/adr/0001-joomla-extension-platform-and-releases.md)). Sites on older Joomla versions have to upgrade first.
 They are never offered updates. Uploading the zip on Joomla 4.4 is refused cleanly (tested). Joomla 3 has
 not been tested: do not upload the zip there.
 
@@ -16,7 +16,7 @@ not been tested: do not upload the zip there.
 | `com_novaposting` (admin component) | **Components → NOVA Posting**: shows the installed versions and schema steps; **Options** holds the NOVA site ID. Table `#__novaposting_state`. |
 | `plg_task_novaposting` (task plugin) | Adds the Scheduled Tasks routine **NOVA Posting - pull approved content**, which only logs for now. Enabled on first install; an update never changes an admin's choice. |
 
-The package's install script refuses Joomla below 5.0 and PHP below 8.1, before anything is written. This is tested on Joomla 4.4; the script needs Joomla 4.2 or newer to run at all.
+The package's install script refuses Joomla below 5.0 before anything is written; Joomla 5 itself does not run below PHP 8.1. The refusal is tested on Joomla 4.4; the script needs Joomla 4.2 or newer to run at all.
 
 ## Installing on a site
 
@@ -62,4 +62,4 @@ Stop the sites with `docker compose -p novajoomla down` (add `-v` to delete thei
 - The one spot where 5.0 and 5.4+ differ is the plugin constructor: 5.0 requires the event dispatcher as first argument, while 5.4+ deprecates passing it (removed in 7.0). `plg_task_novaposting/services/provider.php` detects the signature at runtime.
 - Use `$db->createQuery()` (not `getQuery(true)`) and `$this->getDocument()->getToolbar()` (not `ToolbarHelper` buttons). Both exist from 5.0 on.
 - MySQL/MariaDB only for now. There are no PostgreSQL schema files.
-- `script.php` is kept to PHP 7.2 syntax so an unsupported site shows the refusal message instead of a parse error.
+- `script.php` is kept to PHP 7.2 syntax so an unsupported site (Joomla 4 can run on PHP 7.2) shows the refusal message instead of a parse error.

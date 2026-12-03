@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Package install script: refuses unsupported platforms (messages are plain English
+ * Package install script: refuses Joomla below 5.0 (the message is plain English
  * because the package language is not loaded yet at preflight) and enables the task
  * plugin on first install only (an update never changes an admin's choice).
  */
@@ -22,8 +22,9 @@ return new class () implements ServiceProviderInterface {
         $container->set(
             InstallerScriptInterface::class,
             new class ($container->get(AdministratorApplication::class)) implements InstallerScriptInterface {
+                // Joomla 5.0 itself refuses to run below PHP 8.1.0, so this
+                // also sets our PHP floor; no separate PHP check is needed.
                 const MINIMUM_JOOMLA = '5.0.0';
-                const MINIMUM_PHP    = '8.1.0';
 
                 private $app;
 
@@ -41,15 +42,6 @@ return new class () implements ServiceProviderInterface {
                     if (version_compare(JVERSION, self::MINIMUM_JOOMLA, '<')) {
                         $this->app->enqueueMessage(
                             sprintf('NOVA Posting needs Joomla %s or newer. This site runs Joomla %s. Please upgrade Joomla first.', self::MINIMUM_JOOMLA, JVERSION),
-                            'error'
-                        );
-
-                        return false;
-                    }
-
-                    if (version_compare(PHP_VERSION, self::MINIMUM_PHP, '<')) {
-                        $this->app->enqueueMessage(
-                            sprintf('NOVA Posting needs PHP %s or newer. This site runs PHP %s.', self::MINIMUM_PHP, PHP_VERSION),
                             'error'
                         );
 
