@@ -1,9 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <config>
-    <fieldset name="connection" label="COM_NOVAPOSTING_FIELDSET_CONNECTION">
-        <field name="site_id" type="text" label="COM_NOVAPOSTING_FIELD_SITE_ID_LABEL"
-               description="COM_NOVAPOSTING_FIELD_SITE_ID_DESC" filter="string"/>
-    </fieldset>
     <fieldset name="permissions" label="JCONFIG_PERMISSIONS_LABEL" description="JCONFIG_PERMISSIONS_DESC">
         <field name="rules" type="rules" label="JCONFIG_PERMISSIONS_LABEL" validate="rules"
                filter="rules" component="com_novaposting" section="component"/>
