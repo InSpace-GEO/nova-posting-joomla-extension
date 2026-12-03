@@ -17,6 +17,7 @@ use InSpace\Component\NovaPosting\Administrator\Core\Runner\PassRunner;
 use InSpace\Component\NovaPosting\Administrator\Core\Runner\Settings;
 use InSpace\Component\NovaPosting\Administrator\Core\Runner\SystemClock;
 use InSpace\Component\NovaPosting\Administrator\Core\Trigger\Backstop;
+use InSpace\Component\NovaPosting\Administrator\Joomla\Layout\DbLayoutStore;
 use Joomla\CMS\Application\CMSApplicationInterface;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Installer\Installer;
@@ -54,13 +55,8 @@ final class RunnerFactory
         $app = Factory::getApplication();
         $db = Factory::getContainer()->get(DatabaseInterface::class);
         $settings = self::settings();
-        $validator = SchemaValidator::fromFile(self::ADMIN_PATH . '/contract.json');
-        $base = (string) $settings->get(Settings::API_BASE);
-        $token = (string) $settings->get(Settings::TOKEN);
-        $site = (string) $settings->get(Settings::SITE_ID);
-        $api = ($base !== '' && $token !== '' && $site !== '' && self::acceptableBase($base))
-            ? new PostingApi(new CurlTransport(self::allowHttp()), $base, $site, $token, self::version())
-            : null;
+        $validator = self::validator();
+        $api = self::api($settings);
         $clock = new SystemClock();
 
         return new PassRunner(
@@ -72,7 +68,7 @@ final class RunnerFactory
             new SnapshotReader($validator),
             $validator,
             new EventBuilder($validator),
-            new WriterRegistry(['*' => new ArticleWriter($app, $db, $settings, static fn (): \DateTimeImmutable => $clock->now())]),
+            new WriterRegistry(['*' => new ArticleWriter($app, $db, $settings, static fn (): \DateTimeImmutable => $clock->now(), self::layoutStore(), self::owner($settings))]),
             $budgetSeconds,
             static function (string $what, array $context): void {
                 self::log($what . ' ' . json_encode($context, JSON_UNESCAPED_SLASHES), $what === 'held' || $what === 'pass_error' ? Log::WARNING : Log::INFO);
@@ -104,6 +100,39 @@ final class RunnerFactory
             Log::addLogger(['text_file' => 'novaposting.php'], Log::ALL, ['novaposting']);
             $registered = true;
         }
+    }
+
+    /** The posting-service client, or null while the connection is incomplete. */
+    public static function api(Settings $settings): ?PostingApi
+    {
+        $base = (string) $settings->get(Settings::API_BASE);
+        $token = (string) $settings->get(Settings::TOKEN);
+        $site = (string) $settings->get(Settings::SITE_ID);
+
+        return ($base !== '' && $token !== '' && $site !== '' && self::acceptableBase($base))
+            ? new PostingApi(new CurlTransport(self::allowHttp()), $base, $site, $token, self::version())
+            : null;
+    }
+
+    public static function validator(): SchemaValidator
+    {
+        return SchemaValidator::fromFile(self::ADMIN_PATH . '/contract.json');
+    }
+
+    public static function layoutStore(): DbLayoutStore
+    {
+        $clock = new SystemClock();
+
+        return new DbLayoutStore(Factory::getContainer()->get(DatabaseInterface::class), static fn (): \DateTimeImmutable => $clock->now());
+    }
+
+    /**
+     * Layouts and frozen revisions belong to one connection (service address and site ID), so
+     * switching NOVA environments never applies another environment's template revisions.
+     */
+    public static function owner(Settings $settings): string
+    {
+        return hash('sha256', json_encode([(string) $settings->get(Settings::API_BASE), strtolower((string) $settings->get(Settings::SITE_ID))]));
     }
 
     /** The installed package version, sent as X-Nova-Plugin-Version (bare semver). */

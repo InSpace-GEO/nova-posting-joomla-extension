@@ -7,24 +7,30 @@ namespace InSpace\Component\NovaPosting\Administrator\Joomla;
 \defined('_JEXEC') or die;
 
 use InSpace\Component\NovaPosting\Administrator\Core\Delivery\Snapshot;
+use InSpace\Component\NovaPosting\Administrator\Core\Layout\LayoutPlan;
+use InSpace\Component\NovaPosting\Administrator\Core\Layout\LayoutStore;
 use InSpace\Component\NovaPosting\Administrator\Core\Publish\ConfirmedFailure;
 use InSpace\Component\NovaPosting\Administrator\Core\Publish\Reconciled;
 use InSpace\Component\NovaPosting\Administrator\Core\Publish\WritePlan;
 use InSpace\Component\NovaPosting\Administrator\Core\Publish\Writer;
 use InSpace\Component\NovaPosting\Administrator\Core\Publish\WriteResult;
 use InSpace\Component\NovaPosting\Administrator\Core\Runner\Settings;
+use InSpace\Component\NovaPosting\Administrator\Joomla\Layout\Destinations;
 use Joomla\CMS\Application\ApplicationHelper;
 use Joomla\CMS\Application\CMSApplicationInterface;
+use Joomla\CMS\Factory;
 use Joomla\CMS\Filter\InputFilter;
 use Joomla\CMS\Router\Route;
+use Joomla\CMS\User\UserFactoryInterface;
 use Joomla\Component\Content\Site\Helper\RouteHelper;
 use Joomla\Database\DatabaseInterface;
 use Joomla\Database\ParameterType;
 
 /**
- * Writes a delivery without a template (configuration null, canonical content keys) into one
- * com_content article, through Joomla's own article model so workflow, versions, assets and
- * content plugins behave as for an editor's save.
+ * Writes a delivery into one com_content article, through Joomla's own article model so workflow,
+ * versions, assets, custom fields and content plugins behave as for an editor's save. A delivery
+ * without a template uses NOVA's canonical keys; a templated (V3) delivery is resolved through the
+ * layout this site synced for its exact template revision (LayoutPlan).
  *
  * One article per (site, url_id, language): the first delivery creates it, later ones update it.
  *
@@ -32,9 +38,6 @@ use Joomla\Database\ParameterType;
  * witness), so it is saved by the same statement as the article. A database transaction around
  * the model save would not help: Joomla's asset table runs LOCK TABLES, which commits it.
  * reconcile() finds the article by that marker; no marker means the write did not land.
- *
- * Deliveries with a template (configuration not null) are refused before anything changes:
- * layout mapping comes in a later version.
  */
 final class ArticleWriter implements Writer
 {
@@ -49,75 +52,80 @@ final class ArticleWriter implements Writer
         private readonly DatabaseInterface $db,
         private readonly Settings $settings,
         private readonly \Closure $now,
+        private readonly LayoutStore $layouts,
+        private readonly string $owner,
     ) {
     }
 
     public function plan(Snapshot $snapshot): WritePlan
     {
-        $fields = $this->fields($snapshot);
         $existing = $this->mappedArticle($snapshot);
 
-        if ($existing === null && $this->aliasTaken($fields['alias'], $fields['catid'])) {
-            throw new ConfirmedFailure('alias_in_use: an article with alias "' . $fields['alias'] . '" already exists in the target category');
+        if ($existing === null) {
+            // A write whose marker landed but whose record did not (see reconcile()) is finished here.
+            $marked = $this->articleWithMarker($this->witness($snapshot, $this->spec($snapshot, true)));
+            $existing = $marked !== null ? $this->article($marked) : null;
+        }
+
+        $spec = $this->spec($snapshot, $existing === null);
+
+        if ($existing === null && $this->aliasTaken($spec['alias'], $spec['catid'])) {
+            throw new ConfirmedFailure('alias_in_use: an article with alias "' . $spec['alias'] . '" already exists in the target category');
         }
 
         return new WritePlan(
             self::TARGET_TYPE,
             $existing !== null ? (int) $existing['id'] : null,
-            $this->witness($snapshot, $fields),
+            $this->witness($snapshot, $spec),
             $existing !== null ? json_encode($this->priorValues((int) $existing['id']), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : null,
         );
     }
 
     public function apply(WritePlan $plan, Snapshot $snapshot): WriteResult
     {
-        $fields = $this->fields($snapshot);
         $existing = $plan->targetId !== null ? $this->article($plan->targetId) : null;
 
         if ($plan->targetId !== null && $existing === null) {
             throw new ConfirmedFailure('mapped_article_missing: article ' . $plan->targetId . ' no longer exists');
         }
 
-        // A key the delivery omits carries no new value (the contract omits missing replacements), so
-        // an update leaves that article field as it is; a new article starts it empty.
-        $present = static fn (string $key): bool => $existing === null || \array_key_exists($key, $snapshot->content);
+        $spec = $this->spec($snapshot, $existing === null);
+        $attrs = $spec['attrs'];
         $options = $existing !== null ? $this->attribs($plan->targetId) : [];
 
-        if ($present('title')) {
-            $options['article_page_title'] = $fields['page_title'];
+        if (\array_key_exists('page_title', $attrs)) {
+            $options['article_page_title'] = $attrs['page_title'];
         }
 
         // Merged into the article's own options: an update keeps everything an editor set.
         $options[self::MARKER] = $plan->witness;
         $data = [
             'id' => $plan->targetId ?? 0,
-            // The model reads catid on every save; an update keeps the article's own category.
-            'catid' => $existing !== null ? (int) $existing['catid'] : $fields['catid'],
-            'title' => $fields['title'],
-            'articletext' => $fields['articletext'],
+            // The model reads catid and alias on every save; an update keeps the article's own.
+            'catid' => $existing !== null ? (int) $existing['catid'] : $spec['catid'],
+            'alias' => $existing !== null ? (string) $existing['alias'] : $spec['alias'],
             'attribs' => $options,
             'state' => $this->state($snapshot, $existing),
         ];
 
-        if ($present('meta_description')) {
-            $data['metadesc'] = $fields['metadesc'];
+        foreach (['title', 'articletext', 'metadesc', 'created_by_alias'] as $key) {
+            if (\array_key_exists($key, $attrs)) {
+                $data[$key] = $attrs[$key];
+            }
         }
 
-        if ($present('author_name')) {
-            $data['created_by_alias'] = $fields['created_by_alias'];
-        }
+        $author = $this->author();
 
         if ($existing === null) {
             $data += [
-                'alias' => $fields['alias'],
-                'language' => $fields['language'],
-                'created_by' => $fields['created_by'],
+                'language' => $spec['language'],
+                'created_by' => $author,
                 'access' => 1,
                 'featured' => 0,
             ];
         }
 
-        $image = $this->downloadImage($snapshot);
+        $image = $spec['image_url'] !== '' ? $this->downloadImage($spec['image_url']) : null;
 
         if ($image !== null) {
             $data['images'] = ['image_fulltext' => $image, 'image_fulltext_alt' => (string) ($snapshot->text('image_alt') ?? '')];
@@ -126,7 +134,24 @@ final class ArticleWriter implements Writer
         self::defineComponentPaths();
         $model = $this->app->bootComponent('com_content')->getMVCFactory()->createModel('Article', 'Administrator', ['ignore_request' => true]);
 
-        if (!$model->save($data)) {
+        // Save as the article author, like the Craft and TYPO3 plug-ins' posting user, so content and
+        // action-log plug-ins see who wrote it. Custom fields are written below (writeFields) rather than
+        // by the Fields plug-in, whose save depends on the request's client and the session's user.
+        $previous = $this->app->getIdentity();
+        $this->app->loadIdentity(Factory::getContainer()->get(UserFactoryInterface::class)->loadUserById($author));
+
+        try {
+            $saved = $model->save($data);
+            $savedId = $saved ? (int) $model->getState('article.id') : 0;
+
+            if ($saved && $spec['fields'] !== []) {
+                $this->writeFields($savedId, $spec['fields']);
+            }
+        } finally {
+            $this->app->loadIdentity($previous);
+        }
+
+        if (!$saved) {
             // A refusal normally comes before anything is stored (Table::check, onContentBeforeSave).
             // AdminModel::save() also returns false when a content plugin throws in onContentAfterSave,
             // after the row is stored: then the marker shows it and the write counts as done.
@@ -140,7 +165,12 @@ final class ArticleWriter implements Writer
 
             $articleId = $stored;
         } else {
-            $articleId = (int) $model->getState('article.id');
+            $articleId = $savedId;
+        }
+
+        // Custom field values are saved by Joomla's Fields plug-in after the article row: check them.
+        if (!$this->fieldsMatch($articleId, $spec['fields'])) {
+            throw new \RuntimeException('custom field values were not saved');
         }
 
         $this->mapArticle($snapshot, $articleId);
@@ -151,9 +181,7 @@ final class ArticleWriter implements Writer
     public function reconcile(WritePlan $plan, Snapshot $snapshot): Reconciled
     {
         if ($plan->targetId !== null) {
-            $article = $this->article($plan->targetId);
-
-            if ($article === null) {
+            if ($this->article($plan->targetId) === null) {
                 return Reconciled::unknown();
             }
 
@@ -170,9 +198,229 @@ final class ArticleWriter implements Writer
             }
         }
 
+        // The row carries the marker, but custom fields are saved after it. If they are missing,
+        // writing again is safe: plan() then finds this article by its marker and updates it.
+        try {
+            $fields = $this->spec($snapshot, $plan->targetId === null)['fields'];
+        } catch (ConfirmedFailure $failure) {
+            return Reconciled::unknown();
+        }
+
+        if (!$this->fieldsMatch($articleId, $fields)) {
+            return Reconciled::notApplied();
+        }
+
         $this->mapArticle($snapshot, $articleId);
 
         return Reconciled::committed($this->result($snapshot, $articleId, ($this->now)()));
+    }
+
+    /**
+     * What the write sets, resolved and validated without changing anything.
+     *
+     * attrs: article attributes to set (title, articletext, metadesc, page_title, created_by_alias);
+     * fields: custom field values by field name. A new article gets every attribute; an update only
+     * those the delivery carries (the contract omits missing replacements).
+     *
+     * @return array{attrs: array<string, string>, fields: array<string, string>, catid: int, alias: string, language: string, image_url: string}
+     */
+    private function spec(Snapshot $snapshot, bool $isNew): array
+    {
+        $language = $this->contentLanguage($snapshot->language);
+
+        if ($snapshot->configuration !== null) {
+            return $this->layoutSpec($snapshot, $isNew, $language);
+        }
+
+        $title = trim((string) ($snapshot->text('h1') ?? $snapshot->text('title') ?? ''));
+
+        if ($title === '') {
+            throw new ConfirmedFailure('missing_title: the delivery has neither h1 nor title');
+        }
+
+        $body = $snapshot->text('content');
+
+        if ($body === null) {
+            $body = (string) ($snapshot->text('top_content') ?? '') . (string) ($snapshot->text('bottom_content') ?? '');
+        }
+
+        if (trim($body) === '') {
+            throw new ConfirmedFailure('missing_content: the delivery has no body');
+        }
+
+        $catid = (int) ($this->settings->get(Settings::CATEGORY_ID) ?? 0);
+
+        if (!$this->categoryUsable($catid)) {
+            throw new ConfirmedFailure('category_unavailable: set a published article category in NOVA Posting');
+        }
+
+        $present = static fn (string $key): bool => $isNew || \array_key_exists($key, $snapshot->content);
+        $attrs = [
+            'title' => mb_substr($title, 0, 255, 'UTF-8'),
+            'articletext' => $this->cleanBody($body, true),
+        ];
+
+        if ($present('meta_description')) {
+            $attrs['metadesc'] = mb_substr(trim((string) ($snapshot->text('meta_description') ?? '')), 0, 512, 'UTF-8');
+        }
+
+        if ($present('title')) {
+            $attrs['page_title'] = mb_substr(trim((string) ($snapshot->text('title') ?? '')), 0, 255, 'UTF-8');
+        }
+
+        if ($present('author_name')) {
+            $attrs['created_by_alias'] = mb_substr(trim((string) ($snapshot->text('author_name') ?? '')), 0, 255, 'UTF-8');
+        }
+
+        return [
+            'attrs' => $attrs,
+            'fields' => [],
+            'catid' => $catid,
+            'alias' => $this->alias($snapshot, $title, $language),
+            'language' => $language,
+            'image_url' => (string) ($snapshot->text('image_url') ?? ''),
+        ];
+    }
+
+    /**
+     * A templated (V3) delivery, resolved through the layout frozen for its exact template revision.
+     * A new article starts from the example's captured content; destinations the layout leaves empty
+     * on new articles are emptied; delivered values replace the rest. An update writes only the
+     * values the delivery carries.
+     *
+     * @return array{attrs: array<string, string>, fields: array<string, string>, catid: int, alias: string, language: string, image_url: string}
+     */
+    private function layoutSpec(Snapshot $snapshot, bool $isNew, string $language): array
+    {
+        $config = $snapshot->configuration;
+        $authority = \is_string($config->id ?? null) && \is_int($config->revision ?? null)
+            ? $this->layouts->frozen($this->owner, $config->id, $config->revision)
+            : null;
+        $plan = LayoutPlan::resolve($authority, $snapshot);
+        $native = $authority['native'];
+        $values = $isNew ? $plan['example']['values'] : [];
+
+        foreach ($plan['omissions'] as $key) {
+            $values[$key] = '';
+        }
+
+        foreach ($plan['values'] as $key => $value) {
+            $values[$key] = $plan['types'][$key] === 'rich_text' ? $this->cleanBody($value, false) : $value;
+        }
+
+        $attrs = $fields = [];
+        $columns = [
+            Destinations::TITLE => 'title', Destinations::TEXT => 'articletext', Destinations::METADESC => 'metadesc',
+            Destinations::PAGE_TITLE => 'page_title', Destinations::AUTHOR_ALIAS => 'created_by_alias',
+        ];
+
+        foreach ($values as $key => $value) {
+            if (isset($columns[$key])) {
+                $attrs[$columns[$key]] = $value;
+            } elseif (isset($native[$key]['field_name'])) {
+                $fields[(string) $native[$key]['field_name']] = $value;
+            }
+        }
+
+        $title = trim((string) ($attrs['title'] ?? ''));
+
+        if ($isNew && $title === '') {
+            throw new ConfirmedFailure('missing_title: the layout gives the article no title');
+        }
+
+        $catid = (int) $plan['example']['catid'];
+
+        if ($isNew && !$this->categoryUsable($catid)) {
+            throw new ConfirmedFailure('category_unavailable: the layout\'s category is missing or unpublished');
+        }
+
+        return [
+            'attrs' => $attrs,
+            'fields' => $fields,
+            'catid' => $catid,
+            'alias' => $title !== '' ? $this->alias($snapshot, $title, $language) : '',
+            'language' => $language,
+            'image_url' => '',
+        ];
+    }
+
+    /**
+     * Stores custom field values the way com_fields' FieldModel::setFieldValue() does (one row per
+     * field and item; no row for an empty value). Not through that method: its permission check reads
+     * the session's user, which a notification or Scheduled Task pass does not have.
+     *
+     * @param array<string, string> $fields values by custom field name; '' removes the value
+     */
+    private function writeFields(int $articleId, array $fields): void
+    {
+        $names = array_keys($fields);
+        $query = $this->db->createQuery()
+            ->select($this->db->quoteName(['id', 'name']))
+            ->from($this->db->quoteName('#__fields'))
+            ->where($this->db->quoteName('context') . " = 'com_content.article'")
+            ->whereIn($this->db->quoteName('name'), $names, ParameterType::STRING);
+        $ids = $this->db->setQuery($query)->loadAssocList('name', 'id');
+        $itemId = (string) $articleId;
+
+        foreach ($fields as $name => $value) {
+            if (!isset($ids[$name])) {
+                continue;
+            }
+
+            $fieldId = (int) $ids[$name];
+            $delete = $this->db->createQuery()
+                ->delete($this->db->quoteName('#__fields_values'))
+                ->where($this->db->quoteName('field_id') . ' = :field')
+                ->where($this->db->quoteName('item_id') . ' = :item')
+                ->bind(':field', $fieldId, ParameterType::INTEGER)
+                ->bind(':item', $itemId);
+            $this->db->setQuery($delete)->execute();
+
+            if ($value === '') {
+                continue;
+            }
+
+            $stored = $value;
+            $insert = $this->db->createQuery()
+                ->insert($this->db->quoteName('#__fields_values'))
+                ->columns($this->db->quoteName(['field_id', 'item_id', 'value']))
+                ->values(':field, :item, :value')
+                ->bind(':field', $fieldId, ParameterType::INTEGER)
+                ->bind(':item', $itemId)
+                ->bind(':value', $stored);
+            $this->db->setQuery($insert)->execute();
+        }
+    }
+
+    /** Whether the stored custom field values equal $fields (by field name); '' means no value. */
+    private function fieldsMatch(int $articleId, array $fields): bool
+    {
+        if ($fields === []) {
+            return true;
+        }
+
+        $names = array_keys($fields);
+        $itemId = (string) $articleId;
+        $query = $this->db->createQuery()
+            ->select($this->db->quoteName(['f.name', 'v.value']))
+            ->from($this->db->quoteName('#__fields', 'f'))
+            ->join('LEFT', $this->db->quoteName('#__fields_values', 'v'), $this->db->quoteName('v.field_id') . ' = ' . $this->db->quoteName('f.id') . ' AND ' . $this->db->quoteName('v.item_id') . ' = :item')
+            ->where($this->db->quoteName('f.context') . " = 'com_content.article'")
+            ->whereIn($this->db->quoteName('f.name'), $names, ParameterType::STRING)
+            ->bind(':item', $itemId);
+        $stored = [];
+
+        foreach ($this->db->setQuery($query)->loadAssocList() as $row) {
+            $stored[(string) $row['name']] = (string) ($row['value'] ?? '');
+        }
+
+        foreach ($fields as $name => $value) {
+            if (($stored[$name] ?? null) !== (string) $value) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -225,62 +473,16 @@ final class ArticleWriter implements Writer
     }
 
     /**
-     * Everything the write sets, resolved and validated without changing anything.
-     *
-     * @return array<string, mixed>
-     */
-    private function fields(Snapshot $snapshot): array
-    {
-        if ($snapshot->configuration !== null) {
-            throw new ConfirmedFailure('template_not_supported: this extension version publishes deliveries without a template only');
-        }
-
-        $title = trim((string) ($snapshot->text('h1') ?? $snapshot->text('title') ?? ''));
-
-        if ($title === '') {
-            throw new ConfirmedFailure('missing_title: the delivery has neither h1 nor title');
-        }
-
-        $body = $snapshot->text('content');
-
-        if ($body === null) {
-            $body = (string) ($snapshot->text('top_content') ?? '') . (string) ($snapshot->text('bottom_content') ?? '');
-        }
-
-        if (trim($body) === '') {
-            throw new ConfirmedFailure('missing_content: the delivery has no body');
-        }
-
-        $catid = (int) ($this->settings->get(Settings::CATEGORY_ID) ?? 0);
-
-        if (!$this->categoryUsable($catid)) {
-            throw new ConfirmedFailure('category_unavailable: set a published article category in NOVA Posting');
-        }
-
-        $language = $this->contentLanguage($snapshot->language);
-
-        return [
-            'title' => mb_substr($title, 0, 255, 'UTF-8'),
-            'alias' => $this->alias($snapshot, $title, $language),
-            'articletext' => $this->cleanBody($body),
-            'metadesc' => mb_substr(trim((string) ($snapshot->text('meta_description') ?? '')), 0, 512, 'UTF-8'),
-            'page_title' => mb_substr(trim((string) ($snapshot->text('title') ?? '')), 0, 255, 'UTF-8'),
-            'created_by_alias' => mb_substr(trim((string) ($snapshot->text('author_name') ?? '')), 0, 255, 'UTF-8'),
-            'catid' => $catid,
-            'language' => $language,
-            'created_by' => $this->author(),
-            'image_url' => (string) ($snapshot->text('image_url') ?? ''),
-        ];
-    }
-
-    /**
      * Joomla shows the article title as the page heading, so the body's own first <h1> (which
      * repeats the h1 key) is dropped rather than shown twice. The rest is filtered with Joomla's
      * default block list (scripts, frames, event handlers), a normal rich-text allowance.
      */
-    private function cleanBody(string $html): string
+    private function cleanBody(string $html, bool $dropFirstH1): string
     {
-        $html = (string) preg_replace('#<h1\b[^>]*>.*?</h1>#isu', '', $html, 1);
+        if ($dropFirstH1) {
+            $html = (string) preg_replace('#<h1\b[^>]*>.*?</h1>#isu', '', $html, 1);
+        }
+
         // The filter below removes these tags but keeps their text; their content is never article text.
         $html = (string) preg_replace('#<(script|style|noscript|template)\b[^>]*>.*?</\1\s*>#isu', '', $html);
 
@@ -466,10 +668,14 @@ final class ArticleWriter implements Writer
         return $wantsDraft ? 0 : 1;
     }
 
-    /** @param array<string, mixed> $fields */
-    private function witness(Snapshot $snapshot, array $fields): string
+    /**
+     * Identifies this delivery's write: the delivery, its exact bytes, and what a new article would get.
+     *
+     * @param array<string, mixed> $spec
+     */
+    private function witness(Snapshot $snapshot, array $spec): string
     {
-        return hash('sha256', json_encode([$snapshot->deliveryId, $snapshot->etag, $fields], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        return hash('sha256', json_encode([$snapshot->deliveryId, $snapshot->etag, $spec], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
     }
 
     /** Remembers which article this extension wrote for the delivery's page, for later deliveries. */
@@ -560,9 +766,8 @@ final class ArticleWriter implements Writer
      * Downloads the main image into images/nova/ and returns its site-relative path. An image that
      * cannot be fetched is left out; the article is still written.
      */
-    private function downloadImage(Snapshot $snapshot): ?string
+    private function downloadImage(string $url): ?string
     {
-        $url = (string) ($snapshot->text('image_url') ?? '');
 
         if (!preg_match('#^https://#i', $url)) {
             return null;

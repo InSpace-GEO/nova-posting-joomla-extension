@@ -38,6 +38,7 @@ $summary = $this->status['last_run_summary'] !== null ? json_decode((string) $th
         </form>
     </div>
     <div class="col-lg-5">
+        <p><a class="btn btn-outline-primary" id="novaposting-layouts-link" href="<?php echo Route::_('index.php?option=com_novaposting&view=layouts'); ?>"><?php echo Text::_('COM_NOVAPOSTING_LAYOUTS_LINK'); ?></a></p>
         <div class="card mb-3">
             <div class="card-body">
                 <h2 class="card-title h4"><?php echo Text::_('COM_NOVAPOSTING_WEBHOOK_HEADING'); ?></h2>
