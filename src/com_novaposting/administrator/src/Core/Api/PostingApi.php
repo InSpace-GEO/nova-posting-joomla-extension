@@ -47,6 +47,30 @@ final class PostingApi
         return $this->transport->send('POST', $this->siteUrl('/deliveries/' . rawurlencode($deliveryId) . '/events'), $headers, $body, self::TIMEOUT_SECONDS);
     }
 
+    /**
+     * Template and defaults configuration (V3 layout sync). $ifMatch is the quoted revision ETag;
+     * $routes asks posting-service for the URL route list on template-defaults, which it sends
+     * unasked only to WordPress.
+     */
+    public function configuration(string $method, string $suffix, ?string $body = null, ?string $ifMatch = null, bool $routes = false): HttpResponse
+    {
+        $headers = $this->headers();
+
+        if ($body !== null) {
+            $headers['Content-Type'] = 'application/json';
+        }
+
+        if ($ifMatch !== null) {
+            $headers['If-Match'] = $ifMatch;
+        }
+
+        if ($routes) {
+            $headers['X-Nova-Include-Template-Routes'] = '1';
+        }
+
+        return $this->transport->send($method, $this->siteUrl($suffix), $headers, $body, self::TIMEOUT_SECONDS);
+    }
+
     private function siteUrl(string $suffix): string
     {
         return rtrim($this->baseUrl, '/') . '/v1/sites/' . rawurlencode($this->siteId) . $suffix;

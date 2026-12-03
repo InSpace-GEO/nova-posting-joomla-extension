@@ -637,6 +637,789 @@
     ],
     "type": "string"
    },
+   "PublishingDestination": {
+    "additionalProperties": false,
+    "properties": {
+     "constraints": {
+      "additionalProperties": false,
+      "properties": {
+       "max_items": {
+        "maximum": 500,
+        "minimum": 0,
+        "type": "integer"
+       },
+       "max_length": {
+        "maximum": 100000,
+        "minimum": 1,
+        "type": "integer"
+       },
+       "min_items": {
+        "maximum": 500,
+        "minimum": 0,
+        "type": "integer"
+       }
+      },
+      "type": "object"
+     },
+     "element": {
+      "type": "string"
+     },
+     "id": {
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "type": "string"
+     },
+     "instructions": {
+      "maxLength": 8000,
+      "type": "string"
+     },
+     "label": {
+      "maxLength": 200,
+      "minLength": 1,
+      "type": "string"
+     },
+     "logical_field": {
+      "type": "string"
+     },
+     "purpose": {
+      "maxLength": 2000,
+      "minLength": 1,
+      "type": "string"
+     },
+     "required": {
+      "type": "boolean"
+     },
+     "value_type": {
+      "enum": [
+       "text",
+       "rich_text",
+       "url",
+       "email",
+       "image",
+       "list",
+       "link"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "purpose",
+     "value_type",
+     "required",
+     "instructions"
+    ],
+    "type": "object"
+   },
+   "PublishingDestinationSourceField": {
+    "enum": [
+     "title",
+     "meta_description",
+     "h1",
+     "content",
+     "top_content",
+     "bottom_content",
+     "image_url",
+     "image_urls",
+     "image_alt",
+     "url",
+     "author_name"
+    ],
+    "type": "string"
+   },
+   "PublishingSourceField": {
+    "enum": [
+     "title",
+     "meta_description",
+     "h1",
+     "content",
+     "top_content",
+     "bottom_content",
+     "image_url",
+     "image_urls",
+     "image_alt",
+     "url",
+     "page_type_frontend",
+     "language",
+     "author_name"
+    ],
+    "type": "string"
+   },
+   "PublishingTemplate": {
+    "oneOf": [
+     {
+      "$ref": "#/components/schemas/PublishingTemplateV1"
+     },
+     {
+      "$ref": "#/components/schemas/PublishingTemplateV2"
+     },
+     {
+      "$ref": "#/components/schemas/PublishingTemplateV3"
+     }
+    ]
+   },
+   "PublishingTemplateDefaults": {
+    "additionalProperties": false,
+    "properties": {
+     "defaults": {
+      "additionalProperties": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "propertyNames": {
+       "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+      },
+      "type": "object"
+     },
+     "revision": {
+      "type": "integer"
+     },
+     "routes": {
+      "$ref": "#/components/schemas/PublishingTemplateRoutes"
+     }
+    },
+    "required": [
+     "defaults",
+     "revision"
+    ],
+    "type": "object"
+   },
+   "PublishingTemplateDefaultsInput": {
+    "additionalProperties": false,
+    "properties": {
+     "defaults": {
+      "additionalProperties": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "propertyNames": {
+       "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+      },
+      "type": "object"
+     },
+     "routes": {
+      "$ref": "#/components/schemas/PublishingTemplateRoutes"
+     }
+    },
+    "required": [
+     "defaults"
+    ],
+    "type": "object"
+   },
+   "PublishingTemplateDefinitionV1": {
+    "additionalProperties": false,
+    "properties": {
+     "fields": {
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "id": {
+         "pattern": "^[a-z][a-z0-9_]*$",
+         "type": "string"
+        },
+        "kind": {
+         "enum": [
+          "text",
+          "rich_text",
+          "image",
+          "list"
+         ],
+         "type": "string"
+        },
+        "label": {
+         "pattern": "^\\S(?:.*\\S)?$",
+         "type": "string"
+        },
+        "required": {
+         "type": "boolean"
+        }
+       },
+       "required": [
+        "id",
+        "label",
+        "kind",
+        "required"
+       ],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "version": {
+      "enum": [
+       1
+      ],
+      "type": "integer"
+     }
+    },
+    "required": [
+     "version",
+     "fields"
+    ],
+    "type": "object"
+   },
+   "PublishingTemplateDefinitionV2": {
+    "additionalProperties": false,
+    "properties": {
+     "fields": {
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "consumer_name": {
+         "minLength": 1,
+         "type": "string"
+        },
+        "id": {
+         "pattern": "^[a-z][a-z0-9_]*$",
+         "type": "string"
+        },
+        "kind": {
+         "enum": [
+          "text",
+          "rich_text",
+          "image",
+          "list"
+         ],
+         "type": "string"
+        },
+        "label": {
+         "pattern": "^\\S(?:.*\\S)?$",
+         "type": "string"
+        },
+        "required": {
+         "type": "boolean"
+        }
+       },
+       "required": [
+        "id",
+        "label",
+        "consumer_name",
+        "kind",
+        "required"
+       ],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "version": {
+      "enum": [
+       2
+      ],
+      "type": "integer"
+     }
+    },
+    "required": [
+     "version",
+     "fields"
+    ],
+    "type": "object"
+   },
+   "PublishingTemplateDefinitionV3": {
+    "additionalProperties": false,
+    "properties": {
+     "fields": {
+      "items": {
+       "$ref": "#/components/schemas/PublishingDestination"
+      },
+      "maxItems": 500,
+      "minItems": 1,
+      "type": "array"
+     },
+     "groups": {
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "capacity": {
+         "maximum": 500,
+         "minimum": 1,
+         "type": "integer"
+        },
+        "id": {
+         "format": "uuid",
+         "type": "string"
+        },
+        "label": {
+         "maxLength": 200,
+         "minLength": 1,
+         "type": "string"
+        },
+        "slots": {
+         "items": {
+          "additionalProperties": false,
+          "properties": {
+           "field_ids": {
+            "items": {
+             "pattern": "^[a-z][a-z0-9_]*$",
+             "type": "string"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "type": "array",
+            "uniqueItems": true
+           },
+           "id": {
+            "format": "uuid",
+            "type": "string"
+           },
+           "ordinal": {
+            "maximum": 499,
+            "minimum": 0,
+            "type": "integer"
+           }
+          },
+          "required": [
+           "id",
+           "ordinal",
+           "field_ids"
+          ],
+          "type": "object"
+         },
+         "maxItems": 500,
+         "minItems": 1,
+         "type": "array"
+        }
+       },
+       "required": [
+        "id",
+        "label",
+        "capacity",
+        "slots"
+       ],
+       "type": "object"
+      },
+      "maxItems": 64,
+      "type": "array"
+     },
+     "instructions": {
+      "additionalProperties": false,
+      "properties": {
+       "mode": {
+        "enum": [
+         "inherit",
+         "set",
+         "clear"
+        ],
+        "type": "string"
+       },
+       "text": {
+        "maxLength": 8000,
+        "type": "string"
+       }
+      },
+      "required": [
+       "mode",
+       "text"
+      ],
+      "type": "object"
+     },
+     "version": {
+      "enum": [
+       3
+      ],
+      "type": "integer"
+     }
+    },
+    "required": [
+     "version",
+     "instructions",
+     "fields",
+     "groups"
+    ],
+    "type": "object"
+   },
+   "PublishingTemplateInputV3": {
+    "additionalProperties": false,
+    "description": "V3 publishing template configuration. The UTF-8 request body limit is 256 KiB, measured on the entire original serialized request including whitespace and escapes. The x-nova-max-utf8-bytes annotations document the existing raw-body and decoded-string byte limits, separately from JSON Schema character limits.",
+    "properties": {
+     "definition": {
+      "$ref": "#/components/schemas/PublishingTemplateDefinitionV3"
+     },
+     "enabled": {
+      "type": "boolean"
+     },
+     "mapping": {
+      "$ref": "#/components/schemas/PublishingTemplateMappingV3"
+     },
+     "name": {
+      "pattern": "^\\S(?:.*\\S)?$",
+      "type": "string"
+     },
+     "page_type": {
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "page_type",
+     "definition",
+     "mapping",
+     "enabled"
+    ],
+    "type": "object"
+   },
+   "PublishingTemplateMappingV1": {
+    "additionalProperties": false,
+    "properties": {
+     "fields": {
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "field_id": {
+         "pattern": "^[a-z][a-z0-9_]*$",
+         "type": "string"
+        },
+        "source_field": {
+         "$ref": "#/components/schemas/PublishingSourceField"
+        }
+       },
+       "required": [
+        "field_id",
+        "source_field"
+       ],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "version": {
+      "enum": [
+       1
+      ],
+      "type": "integer"
+     }
+    },
+    "required": [
+     "version",
+     "fields"
+    ],
+    "type": "object"
+   },
+   "PublishingTemplateMappingV2": {
+    "additionalProperties": false,
+    "properties": {
+     "fields": {
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "field_id": {
+         "pattern": "^[a-z][a-z0-9_]*$",
+         "type": "string"
+        },
+        "source_fields": {
+         "items": {
+          "$ref": "#/components/schemas/PublishingSourceField"
+         },
+         "minItems": 1,
+         "type": "array",
+         "uniqueItems": true
+        }
+       },
+       "required": [
+        "field_id",
+        "source_fields"
+       ],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "source_scope": {
+      "items": {
+       "$ref": "#/components/schemas/PublishingSourceField"
+      },
+      "minItems": 1,
+      "type": "array",
+      "uniqueItems": true
+     },
+     "version": {
+      "enum": [
+       2
+      ],
+      "type": "integer"
+     }
+    },
+    "required": [
+     "version",
+     "source_scope",
+     "fields"
+    ],
+    "type": "object"
+   },
+   "PublishingTemplateMappingV3": {
+    "additionalProperties": false,
+    "properties": {
+     "available_sources": {
+      "description": "Optional subset of supported source fields. Omit to use the default source set.",
+      "items": {
+       "$ref": "#/components/schemas/PublishingDestinationSourceField"
+      },
+      "maxItems": 11,
+      "minItems": 1,
+      "type": "array",
+      "uniqueItems": true
+     },
+     "source_hints": {
+      "description": "Optional preferences for source selection.",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "field_id": {
+         "pattern": "^[a-z][a-z0-9_]*$",
+         "type": "string"
+        },
+        "source_fields": {
+         "items": {
+          "$ref": "#/components/schemas/PublishingDestinationSourceField"
+         },
+         "maxItems": 11,
+         "minItems": 1,
+         "type": "array",
+         "uniqueItems": true
+        }
+       },
+       "required": [
+        "field_id",
+        "source_fields"
+       ],
+       "type": "object"
+      },
+      "maxItems": 500,
+      "type": "array"
+     },
+     "version": {
+      "enum": [
+       3
+      ],
+      "type": "integer"
+     }
+    },
+    "required": [
+     "version"
+    ],
+    "type": "object"
+   },
+   "PublishingTemplatePreconditionError": {
+    "additionalProperties": false,
+    "properties": {
+     "error": {
+      "additionalProperties": false,
+      "properties": {
+       "code": {
+        "enum": [
+         "stale_revision",
+         "precondition_required"
+        ],
+        "type": "string"
+       },
+       "message": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "code",
+       "message"
+      ],
+      "type": "object"
+     }
+    },
+    "required": [
+     "error"
+    ],
+    "type": "object"
+   },
+   "PublishingTemplateRoutes": {
+    "description": "The most specific segment prefix wins within the source page type, including its base. Paths are case-sensitive and relative to the origin.",
+    "items": {
+     "additionalProperties": false,
+     "properties": {
+      "installation_path": {
+       "description": "Public path of the authoring installation home, such as / or /subsite/. Required on all routes for a page type to match site-relative URLs, which need a single known base. Absolute and root-relative URLs match directly.",
+       "maxLength": 512,
+       "minLength": 1,
+       "type": "string"
+      },
+      "page_type": {
+       "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+       "type": "string"
+      },
+      "path_prefix": {
+       "maxLength": 512,
+       "minLength": 2,
+       "type": "string"
+      },
+      "template_id": {
+       "format": "uuid",
+       "maxLength": 36,
+       "type": "string"
+      }
+     },
+     "required": [
+      "page_type",
+      "path_prefix",
+      "template_id"
+     ],
+     "type": "object"
+    },
+    "maxItems": 128,
+    "type": "array"
+   },
+   "PublishingTemplateV1": {
+    "additionalProperties": false,
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "definition": {
+      "$ref": "#/components/schemas/PublishingTemplateDefinitionV1"
+     },
+     "enabled": {
+      "type": "boolean"
+     },
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "mapping": {
+      "$ref": "#/components/schemas/PublishingTemplateMappingV1"
+     },
+     "name": {
+      "type": "string"
+     },
+     "page_type": {
+      "type": "string"
+     },
+     "retired_at": {
+      "format": "date-time",
+      "nullable": true,
+      "type": "string"
+     },
+     "revision": {
+      "type": "integer"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "page_type",
+     "enabled",
+     "definition",
+     "mapping",
+     "revision",
+     "created_at",
+     "updated_at",
+     "retired_at"
+    ],
+    "type": "object"
+   },
+   "PublishingTemplateV2": {
+    "additionalProperties": false,
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "definition": {
+      "$ref": "#/components/schemas/PublishingTemplateDefinitionV2"
+     },
+     "enabled": {
+      "type": "boolean"
+     },
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "mapping": {
+      "$ref": "#/components/schemas/PublishingTemplateMappingV2"
+     },
+     "name": {
+      "type": "string"
+     },
+     "page_type": {
+      "type": "string"
+     },
+     "retired_at": {
+      "format": "date-time",
+      "nullable": true,
+      "type": "string"
+     },
+     "revision": {
+      "type": "integer"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "page_type",
+     "enabled",
+     "definition",
+     "mapping",
+     "revision",
+     "created_at",
+     "updated_at",
+     "retired_at"
+    ],
+    "type": "object"
+   },
+   "PublishingTemplateV3": {
+    "additionalProperties": false,
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "definition": {
+      "$ref": "#/components/schemas/PublishingTemplateDefinitionV3"
+     },
+     "enabled": {
+      "type": "boolean"
+     },
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "mapping": {
+      "$ref": "#/components/schemas/PublishingTemplateMappingV3"
+     },
+     "name": {
+      "type": "string"
+     },
+     "page_type": {
+      "type": "string"
+     },
+     "retired_at": {
+      "format": "date-time",
+      "nullable": true,
+      "type": "string"
+     },
+     "revision": {
+      "type": "integer"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "page_type",
+     "enabled",
+     "definition",
+     "mapping",
+     "revision",
+     "created_at",
+     "updated_at",
+     "retired_at"
+    ],
+    "type": "object"
+   },
    "PublishingUrlFamily": {
     "additionalProperties": false,
     "description": "Frozen CMS relationship context for independently localized URLs. Does not replace this item's URL, language, content or ownership. Only emit after every receiving connector for the site supports this optional field.",

@@ -5,8 +5,8 @@
  *
  * Supports exactly the keywords that file uses (scripts/extract-schemas.py prints them):
  * $ref, type, nullable, required, properties, additionalProperties, propertyNames, items,
- * uniqueItems, enum, const, oneOf, pattern, format (uuid, date-time), minLength, maxLength,
- * minimum, maximum. An unknown keyword fails closed so a contract update cannot silently
+ * uniqueItems, minItems, maxItems, enum, const, oneOf, pattern, format (uuid, date-time), minLength,
+ * maxLength, minimum, maximum. An unknown keyword fails closed so a contract update cannot silently
  * weaken validation.
  */
 
@@ -137,7 +137,7 @@ final class SchemaValidator
 
     private const KEYWORDS = [
         'type', 'nullable', 'required', 'properties', 'additionalProperties', 'propertyNames', 'items',
-        'uniqueItems', 'enum', 'const', 'oneOf', 'pattern', 'format', 'minLength', 'maxLength',
+        'uniqueItems', 'minItems', 'maxItems', 'enum', 'const', 'oneOf', 'pattern', 'format', 'minLength', 'maxLength',
         'minimum', 'maximum',
     ];
 
@@ -201,6 +201,14 @@ final class SchemaValidator
                 $this->check($schema['items'], $item, $path . '[' . $index . ']', $errors);
             }
         }
+        if (isset($schema['minItems']) && \count($value) < $schema['minItems']) {
+            $errors[] = $path . ': fewer items than minItems';
+        }
+
+        if (isset($schema['maxItems']) && \count($value) > $schema['maxItems']) {
+            $errors[] = $path . ': more items than maxItems';
+        }
+
         if (!empty($schema['uniqueItems'])) {
             $seen = [];
             foreach ($value as $item) {

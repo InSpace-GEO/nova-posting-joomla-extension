@@ -9,6 +9,9 @@ Used by scripts/test-local.sh against the Docker test sites. Standard library on
   joomla_admin.py SITE_URL uninstall EXT_ID     System > Manage > Extensions > Uninstall
   joomla_admin.py SITE_URL configure JSON       Components > NOVA Posting > Save (JSON = connection form fields)
   joomla_admin.py SITE_URL check                Components > NOVA Posting > Check deliveries
+  joomla_admin.py SITE_URL layout-create JSON   Layouts > New layout ({"name","page_type","catid"}); prints the new id
+  joomla_admin.py SITE_URL layout-save ID JSON  Layout > Save ({"example_id","instructions","rules":{dest:{purpose,label,instructions,required}}})
+  joomla_admin.py SITE_URL layout-sync ID       Layout > Sync as default for this content type
   joomla_admin.py SITE_URL page QUERY           print the text of an admin page (e.g. option=com_novaposting)
 
 Login comes from JOOMLA_ADMIN_USERNAME / JOOMLA_ADMIN_PASSWORD.
@@ -153,6 +156,32 @@ def main():
     if cmd == "check":
         page = a.get("option=com_novaposting")
         page = a.post({"option": "com_novaposting", "task": "connection.check", a.token(page): "1"})
+        return report(page)
+
+    if cmd == "layout-create":
+        page = a.get("option=com_novaposting&view=layouts")
+        fields = {f"jform[{k}]": str(v) for k, v in json.loads(args[0]).items()}
+        page = a.post({"option": "com_novaposting", "task": "layout.create", a.token(page): "1", **fields})
+        m = re.search(r'name="id" value="(\d+)"', page)
+        print(m.group(1) if m else "")
+        return report(page)
+
+    if cmd == "layout-save":
+        layout_id, spec = args[0], json.loads(args[1])
+        page = a.get(f"option=com_novaposting&view=layout&id={layout_id}")
+        fields = {"option": "com_novaposting", "task": "layout.save", "id": layout_id, a.token(page): "1",
+                  "example_id": str(spec.get("example_id", 0)), "instructions": spec.get("instructions", "")}
+        for key, rule in spec.get("rules", {}).items():
+            for name, value in rule.items():
+                if name == "required" and not value:
+                    continue
+                fields[f"rules[{key}][{name}]"] = "1" if value is True else str(value)
+        page = a.post(fields)
+        return report(page)
+
+    if cmd == "layout-sync":
+        page = a.get(f"option=com_novaposting&view=layout&id={args[0]}")
+        page = a.post({"option": "com_novaposting", "task": "layout.sync", "id": args[0], a.token(page): "1"})
         return report(page)
 
     if cmd == "page":

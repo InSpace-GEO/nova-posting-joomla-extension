@@ -17,6 +17,16 @@
  *   GET  /__fake/events      accepted event bodies
  *   GET  /__fake/posts       every event POST received (body + status)
  *   GET  /__fake/requests    request log
+ * Template routes (V3 layout sync), with revision ETags and If-Match (428 missing, 412 stale):
+ *   GET/POST /v1/sites/{site}/templates, GET/PUT /v1/sites/{site}/templates/{id},
+ *   GET/PUT /v1/sites/{site}/template-defaults (routes only with X-Nova-Include-Template-Routes: 1)
+ * Template test controls:
+ *   POST /__fake/templates          body = template input -> created as if by someone else (returns it)
+ *   POST /__fake/defaults           body = {"defaults": {...}} -> replaces the defaults
+ *   POST /__fake/templated-delivery body = {"template_id", "revision"?, "delivery": {...}} -> announces a
+ *                                   delivery whose configuration is projected from that template revision
+ *   GET  /__fake/config-writes      every template/defaults write received (method, path, body)
+ *   faults: "lose_create": n (create stored, answered 503), "lose_defaults": n (defaults stored, answered 503)
  */
 declare(strict_types=1);
 
@@ -24,7 +34,8 @@ const FAKE_SITE = '23456789-2345-4345-8345-23456789abcd';
 const FAKE_TOKEN = 'nova_pk_fake';
 
 $stateFile = sys_get_temp_dir() . '/novaposting-fake-state.json';
-$fresh = ['seq' => 100, 'feed' => [], 'deliveries' => [], 'accepted' => [], 'posts' => [], 'requests' => [], 'faults' => ['fail_events' => [], 'drop_events' => [], 'list_delay' => 0]];
+$fresh = ['seq' => 100, 'feed' => [], 'deliveries' => [], 'accepted' => [], 'posts' => [], 'requests' => [], 'faults' => ['fail_events' => [], 'drop_events' => [], 'list_delay' => 0],
+    'templates' => [], 'defaults' => ['revision' => 1, 'defaults' => [], 'routes' => []], 'config_writes' => []];
 $handle = fopen($stateFile, 'c+');
 flock($handle, LOCK_EX);
 $raw = stream_get_contents($handle);
@@ -49,6 +60,17 @@ $method = $_SERVER['REQUEST_METHOD'];
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 $body = (string) file_get_contents('php://input');
 
+$newTemplate = static function (array $input) use (&$state): array {
+    $id = sprintf('%08x-%04x-4%03x-8%03x-%012x', random_int(0, 0xffffffff), random_int(0, 0xffff), random_int(0, 0xfff), random_int(0, 0xfff), random_int(0, 0xffffffffffff));
+    $now = gmdate('Y-m-d\TH:i:s.000\Z');
+    $template = ['id' => $id] + array_intersect_key($input, array_flip(['name', 'page_type', 'enabled', 'definition', 'mapping']))
+        + ['revision' => 1, 'created_at' => $now, 'updated_at' => $now, 'retired_at' => null];
+    $state['templates'][$id] = $template + ['history' => [1 => $template]];
+
+    return $template;
+};
+$public = static fn (array $template): array => array_diff_key($template, ['history' => true]);
+
 if (str_starts_with($path, '/__fake/')) {
     $input = json_decode($body, true) ?? [];
     if ($method === 'POST' && $path === '/__fake/reset') {
@@ -64,7 +86,8 @@ if (str_starts_with($path, '/__fake/')) {
         $save();
         $reply(201, ['announced' => $state['seq']]);
     } elseif ($method === 'POST' && $path === '/__fake/faults') {
-        $state['faults'] = ['fail_events' => $input['fail_events'] ?? [], 'drop_events' => $input['drop_events'] ?? [], 'list_delay' => (int) ($input['list_delay'] ?? 0)];
+        $state['faults'] = ['fail_events' => $input['fail_events'] ?? [], 'drop_events' => $input['drop_events'] ?? [], 'list_delay' => (int) ($input['list_delay'] ?? 0),
+            'lose_create' => (int) ($input['lose_create'] ?? 0), 'lose_defaults' => (int) ($input['lose_defaults'] ?? 0)];
         $save();
         $reply(200, $state['faults']);
     } elseif ($method === 'POST' && $path === '/__fake/notify') {
@@ -86,6 +109,38 @@ if (str_starts_with($path, '/__fake/')) {
         http_response_code(200);
         header('Content-Type: application/json');
         echo json_encode(['status' => $status, 'seconds' => round(microtime(true) - $started, 3), 'body' => $response]);
+    } elseif ($method === 'POST' && $path === '/__fake/templates') {
+        $template = $newTemplate($input);
+        $save();
+        $reply(201, $template);
+    } elseif ($method === 'POST' && $path === '/__fake/defaults') {
+        $state['defaults']['defaults'] = $input['defaults'] ?? [];
+        $state['defaults']['revision']++;
+        $save();
+        $reply(200, $state['defaults']);
+    } elseif ($method === 'POST' && $path === '/__fake/templated-delivery') {
+        $template = $state['templates'][$input['template_id']] ?? null;
+        $revision = (int) ($input['revision'] ?? ($template['revision'] ?? 0));
+        $version = $template['history'][$revision] ?? null;
+        if ($version === null) {
+            $reply(404, ['error' => ['code' => 'not_found', 'message' => 'no such template revision']]);
+            exit;
+        }
+        $delivery = $input['delivery'];
+        $delivery['configuration'] = [
+            'id' => $template['id'], 'name' => $version['name'], 'page_type' => $version['page_type'], 'revision' => $revision,
+            'fields' => array_map(static fn ($f) => array_intersect_key($f, array_flip(['id', 'label', 'value_type', 'required', 'constraints'])), $version['definition']['fields']),
+            'groups' => [],
+        ];
+        $attempt = $delivery['_attempt'] ?? 'a0000000-0000-4000-8000-0000000000ff';
+        unset($delivery['_attempt']);
+        $rawDelivery = json_encode($delivery, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $state['deliveries'][$delivery['id']] = ['raw' => $rawDelivery, 'attempt' => $attempt, 'cvid' => $delivery['content_item_version_id'], 'sha' => $delivery['source_sha256']];
+        $state['feed'][] = ['seq' => ++$state['seq'], 'id' => $delivery['id']];
+        $save();
+        $reply(201, ['announced' => $state['seq'], 'delivery' => json_decode($rawDelivery, true)]);
+    } elseif ($path === '/__fake/config-writes') {
+        $reply(200, $state['config_writes']);
     } elseif ($path === '/__fake/events') {
         $reply(200, array_values(array_map(static fn ($e) => json_decode($e['body'], true), $state['accepted'])));
     } elseif ($path === '/__fake/posts') {
@@ -183,6 +238,71 @@ if ($method === 'GET' && $path === $prefix) {
     $state['posts'][] = ['event_id' => $id, 'kind' => $kind, 'status' => 202, 'body' => $body];
     $save();
     $reply(202, $response);
+} elseif (str_starts_with($path, '/v1/sites/' . FAKE_SITE . '/template')) {
+    $tail = substr($path, strlen('/v1/sites/' . FAKE_SITE));
+    $ifMatch = $_SERVER['HTTP_IF_MATCH'] ?? null;
+    if ($method !== 'GET') {
+        $state['config_writes'][] = ['method' => $method, 'path' => $tail, 'body' => json_decode($body, true), 'if_match' => $ifMatch];
+        $save();
+    }
+    $precondition = static function (?string $ifMatch, int $revision) use ($reply): bool {
+        if ($ifMatch === null) {
+            $reply(428, ['error' => ['code' => 'precondition_required', 'message' => 'If-Match required']]);
+            return false;
+        }
+        if ($ifMatch !== '"' . $revision . '"') {
+            $reply(412, ['error' => ['code' => 'stale_revision', 'message' => 'stale revision']]);
+            return false;
+        }
+        return true;
+    };
+    if ($tail === '/templates' && $method === 'GET') {
+        $reply(200, array_values(array_map($public, $state['templates'])));
+    } elseif ($tail === '/templates' && $method === 'POST') {
+        $template = $newTemplate(json_decode($body, true));
+        if (($state['faults']['lose_create'] ?? 0) > 0) {
+            $state['faults']['lose_create']--;
+            $save();
+            $reply(503, ['error' => ['code' => 'unavailable', 'message' => 'response lost']]);
+            exit;
+        }
+        $save();
+        $reply(201, $template, ['ETag' => '"1"']);
+    } elseif (preg_match('#^/templates/([0-9a-f-]{36})$#', $tail, $m)) {
+        $stored = $state['templates'][$m[1]] ?? null;
+        if ($stored === null) {
+            $reply(404, ['error' => ['code' => 'not_found', 'message' => 'not found']]);
+        } elseif ($method === 'GET') {
+            $reply(200, $public($stored), ['ETag' => '"' . $stored['revision'] . '"']);
+        } elseif ($method === 'PUT' && $precondition($ifMatch, $stored['revision'])) {
+            $input = json_decode($body, true);
+            $next = array_merge($public($stored), array_intersect_key($input, array_flip(['name', 'page_type', 'enabled', 'definition', 'mapping'])));
+            $next['revision'] = $stored['revision'] + 1;
+            $next['updated_at'] = gmdate('Y-m-d\TH:i:s.000\Z');
+            $state['templates'][$m[1]] = $next + ['history' => $stored['history'] + [$next['revision'] => $next]];
+            $save();
+            $reply(200, $next, ['ETag' => '"' . $next['revision'] . '"']);
+        }
+    } elseif ($tail === '/template-defaults') {
+        $withRoutes = ($_SERVER['HTTP_X_NOVA_INCLUDE_TEMPLATE_ROUTES'] ?? '') === '1';
+        $view = static fn (array $d): array => ['defaults' => (object) $d['defaults'], 'revision' => $d['revision']] + ($withRoutes ? ['routes' => $d['routes']] : []);
+        if ($method === 'GET') {
+            $reply(200, $view($state['defaults']), ['ETag' => '"' . $state['defaults']['revision'] . '"']);
+        } elseif ($method === 'PUT' && $precondition($ifMatch, $state['defaults']['revision'])) {
+            $input = json_decode($body, true);
+            $state['defaults'] = ['revision' => $state['defaults']['revision'] + 1, 'defaults' => $input['defaults'] ?? [], 'routes' => $input['routes'] ?? $state['defaults']['routes']];
+            if (($state['faults']['lose_defaults'] ?? 0) > 0) {
+                $state['faults']['lose_defaults']--;
+                $save();
+                $reply(503, ['error' => ['code' => 'unavailable', 'message' => 'response lost']]);
+                exit;
+            }
+            $save();
+            $reply(200, $view($state['defaults']), ['ETag' => '"' . $state['defaults']['revision'] . '"']);
+        }
+    } else {
+        $reply(404, ['error' => ['code' => 'not_found', 'message' => 'not found']]);
+    }
 } else {
     $reply(404, ['error' => ['code' => 'not_found', 'message' => 'not found']]);
 }

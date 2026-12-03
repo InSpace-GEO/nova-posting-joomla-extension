@@ -4,9 +4,9 @@ Joomla extension that publishes approved NOVA content into Joomla articles (NOVA
 posting-service connector that works the way the WordPress and Craft plug-ins do, with no change to
 posting-service ([ADR-0002](docs/adr/0002-posting-service-connector.md)).
 
-**This version publishes deliveries without a template** (NOVA's standard fields) as articles in one
-category. Deliveries that use a layout template are refused with a clear reason; V3 layout mapping
-comes in the next version.
+It publishes deliveries **without a template** (NOVA's standard fields) as articles in one category, and
+**templated (V3) deliveries** through layouts that an administrator builds and syncs from this site
+([ADR-0003](docs/adr/0003-v3-layouts.md)).
 
 Supports **Joomla 5.x and 6.x on PHP 8.1 or newer** ([ADR-0001](docs/adr/0001-joomla-extension-platform-and-releases.md)). Sites on older Joomla versions have to upgrade first.
 They are never offered updates. Uploading the zip on Joomla 4.4 is refused cleanly (tested). Joomla 3 has
@@ -62,9 +62,30 @@ is reported to NOVA when the category has a menu item (a clean URL); otherwise N
 
 Updates are clicked through in the admin; see [RELEASING.md](RELEASING.md).
 
+### Layouts for templated content (V3)
+
+**Components → NOVA Posting → Layouts for templated content.** One layout per NOVA content type (blog articles,
+category pages, service pages):
+
+1. **New layout:** a name, the NOVA content type and the article category.
+2. **Example article** from that category, then per field: what NOVA writes there (a purpose such as page
+   heading, SEO title, complete article body, introduction, or a custom purpose with your own name), optional
+   instructions, and whether a value is always required. Or keep the example's content, or leave an optional
+   field empty on new articles. Fields: title (must be mapped), article text, meta description, browser page
+   title, author alias, and published **public** custom fields of type text, textarea, editor or URL.
+3. **Save layout** (local only), then **Sync as default for this content type**. Sync needs the connection
+   enabled and an API token with template access (`templates:write`).
+
+New articles start from the example's content as captured at the last sync; mapped fields get NOVA's content.
+Updates change only the fields a delivery carries. A delivery for a template this site did not sync, or whose
+fields differ from the synced revision, is reported failed with the reason, before anything is written. Change a
+layout? Save and sync again: deliveries made against the earlier revision still use that revision. Page-builder
+layouts (such as YOOtheme Pro) are not supported.
+
 ### Uninstalling
 
-Uninstall keeps the connector's ledger (`#__novaposting_setting`, `_delivery`, `_attempt`, `_event`, `_article`),
+Uninstall keeps the connector's ledger (`#__novaposting_setting`, `_delivery`, `_attempt`, `_event`, `_article`,
+`_layout`, `_layout_revision`),
 so a reinstall never writes or reports a delivery twice. It removes the API token, the webhook secret and the
 Enabled switch. Drop the tables by hand only once NOVA confirms nothing is pending for the site.
 
@@ -96,6 +117,7 @@ which lets the extension use plain HTTP; never set it on a real site.
 ```sh
 RESET=1 scripts/test-local.sh <previous release ref>   # install and update path
 RESET=1 scripts/test-posting.sh                        # the connector against the fake posting-service
+RESET=1 scripts/test-layouts.sh                        # V3 layouts: sync and templated deliveries
 docker run --rm -v "$PWD":/app -w /app composer:2 install && \
   docker run --rm -v "$PWD":/app -w /app php:8.1-cli vendor/bin/phpunit   # unit tests (also on 8.4)
 ```

@@ -28,6 +28,12 @@ ROOTS = [
     "ConflictEnvelope",
     "DeliverySupersededError",
     "DeliveryPayloadPurgedError",
+    # V3 layout sync (templates and defaults)
+    "PublishingTemplateInputV3",
+    "PublishingTemplate",
+    "PublishingTemplateDefaults",
+    "PublishingTemplateDefaultsInput",
+    "PublishingTemplatePreconditionError",
 ]
 PREFIX = "#/components/schemas/"
 
