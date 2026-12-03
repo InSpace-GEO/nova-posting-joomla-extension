@@ -4,6 +4,7 @@ namespace InSpace\Component\NovaPosting\Administrator\View\Layout;
 
 \defined('_JEXEC') or die;
 
+use InSpace\Component\NovaPosting\Administrator\Controller\LayoutController;
 use InSpace\Component\NovaPosting\Administrator\Core\Runner\Settings;
 use InSpace\Component\NovaPosting\Administrator\Joomla\Layout\Destinations;
 use InSpace\Component\NovaPosting\Administrator\Joomla\Layout\LayoutProjector;
@@ -35,6 +36,9 @@ class HtmlView extends BaseHtmlView
 
     public bool $enabled = false;
 
+    /** @var array<string, string> problems of a failed save, by destination key ('_example', '_layout') */
+    public array $problems = [];
+
     public function display($tpl = null): void
     {
         $db = Factory::getContainer()->get(DatabaseInterface::class);
@@ -42,6 +46,18 @@ class HtmlView extends BaseHtmlView
         $layout = RunnerFactory::layoutStore()->layout(Factory::getApplication()->getInput()->getInt('id'));
 
         if ($layout !== null && $layout['owner'] === RunnerFactory::owner($settings)) {
+            // After a failed save, show the form as it was submitted, with its problems. The draft stays
+            // for the session (a refresh keeps it) until a save succeeds.
+            $app = Factory::getApplication();
+            $draft = $app->getUserState(LayoutController::draftKey($layout['id']));
+
+            if (\is_array($draft)) {
+                $layout['rules'] = $draft['rules'];
+                $layout['example_id'] = (int) $draft['example_id'];
+                $layout['instructions'] = (string) $draft['instructions'];
+                $this->problems = $draft['problems'];
+            }
+
             $this->layout = $layout;
             $this->destinations = (new Destinations($db))->forCategory($layout['catid']);
             $catid = $layout['catid'];

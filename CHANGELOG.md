@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1
+
+- A layout or connection save that fails keeps what was entered and marks the fields that need attention.
+- The status panel shows the last result as readable lines, and long values wrap inside the window.
+
 ## 0.3.0
 
 - V3 layouts (ADR-0003): per NOVA content type, map the article title, text, meta description, browser page

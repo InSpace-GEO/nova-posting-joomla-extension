@@ -20,6 +20,9 @@ use Joomla\CMS\Router\Route;
  */
 class ConnectionController extends BaseController
 {
+    /** User-state key of the connection form's unsaved values, kept after a failed save. */
+    public const DRAFT = 'com_novaposting.connection.draft';
+
     private const KEYS = [Settings::API_BASE, Settings::SITE_ID, Settings::CATEGORY_ID, Settings::AUTHOR_ID, Settings::DRAFT_ONLY];
 
     public function save(): void
@@ -64,15 +67,40 @@ class ConnectionController extends BaseController
         $haveToken = $token !== '' || (string) $settings->get(Settings::TOKEN) !== '';
         $haveSecret = $secret !== '' || (string) $settings->get(Settings::WEBHOOK_SECRET) !== '';
 
+        $invalid = [];
+
+        if ($values[Settings::API_BASE] !== '' && !RunnerFactory::acceptableBase($values[Settings::API_BASE])) {
+            $invalid[] = 'api_base';
+        }
+
+        if ($values[Settings::SITE_ID] !== '' && !Uuid::isValid($values[Settings::SITE_ID])) {
+            $invalid[] = 'site_id';
+        }
+
         if ($enabled && ($values[Settings::API_BASE] === '' || $values[Settings::SITE_ID] === '' || !$haveToken || !$haveSecret || $values[Settings::CATEGORY_ID] === '0')) {
             $errors[] = Text::_('COM_NOVAPOSTING_ERROR_ENABLE_INCOMPLETE');
+            $missing = [
+                'api_base' => $values[Settings::API_BASE] === '', 'site_id' => $values[Settings::SITE_ID] === '',
+                'token' => !$haveToken, 'webhook_secret' => !$haveSecret, 'category_id' => $values[Settings::CATEGORY_ID] === '0',
+            ];
+            $invalid = array_merge($invalid, array_keys(array_filter($missing)));
         }
 
         if ($errors !== []) {
+            // Shown again as entered (never the token or secret), with the fields that need attention marked.
+            $this->app->setUserState(self::DRAFT, [
+                'values' => [
+                    'enabled' => $enabled ? '1' : '0', 'api_base' => $values[Settings::API_BASE], 'site_id' => $values[Settings::SITE_ID],
+                    'category_id' => $values[Settings::CATEGORY_ID], 'author_id' => $values[Settings::AUTHOR_ID], 'draft_only' => $values[Settings::DRAFT_ONLY],
+                ],
+                'invalid' => array_values(array_unique($invalid)),
+            ]);
             $this->setMessage(implode(' ', $errors), 'error');
 
             return;
         }
+
+        $this->app->setUserState(self::DRAFT, null);
 
         // A different service or site starts a new feed: its checkpoint and pause state do not carry over.
         if ($values[Settings::API_BASE] !== (string) $settings->get(Settings::API_BASE) || $values[Settings::SITE_ID] !== (string) $settings->get(Settings::SITE_ID)) {

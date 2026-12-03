@@ -27,7 +27,7 @@ final class LayoutProjector
      * @param array<string, mixed> $rules
      * @param array<string, array<string, mixed>> $destinations
      *
-     * @return list<string> problems; empty when the rules can be saved
+     * @return array<string, string> problems by destination key ('_layout' for the layout as a whole); empty when the rules can be saved
      */
     public static function problems(array $rules, array $destinations): array
     {
@@ -38,7 +38,7 @@ final class LayoutProjector
             $destination = $destinations[$key] ?? null;
 
             if ($destination === null) {
-                $problems[] = \sprintf('"%s" is no longer available in this category; remove its rule.', $key);
+                $problems[$key] = \sprintf('"%s" is no longer available in this category; remove its rule.', $key);
 
                 continue;
             }
@@ -47,24 +47,24 @@ final class LayoutProjector
 
             if ($purpose === 'omit') {
                 if (!$destination['optional']) {
-                    $problems[] = \sprintf('"%s" is required and cannot be left empty.', $destination['label']);
+                    $problems[$key] = \sprintf('"%s" is required and cannot be left empty.', $destination['label']);
                 }
 
                 continue;
             }
 
             if (!isset(Destinations::purposes($destination['value_type'])[$purpose])) {
-                $problems[] = \sprintf('Choose a purpose that fits "%s".', $destination['label']);
+                $problems[$key] = \sprintf('Choose a purpose that fits "%s".', $destination['label']);
 
                 continue;
             }
 
             if ($purpose === 'custom' && trim((string) ($rule['label'] ?? '')) === '') {
-                $problems[] = \sprintf('Name the custom purpose for "%s".', $destination['label']);
+                $problems[$key] = \sprintf('Name the custom purpose for "%s".', $destination['label']);
             }
 
             if (mb_strlen((string) ($rule['instructions'] ?? ''), 'UTF-8') > self::MAX_INSTRUCTIONS) {
-                $problems[] = \sprintf('The instructions for "%s" are too long.', $destination['label']);
+                $problems[$key] = \sprintf('The instructions for "%s" are too long.', $destination['label']);
             }
 
             ++$mapped;
@@ -73,11 +73,11 @@ final class LayoutProjector
         $titlePurpose = (string) ($rules[Destinations::TITLE]['purpose'] ?? '');
 
         if ($titlePurpose === '' || $titlePurpose === 'omit') {
-            $problems[] = 'Map the article title, so new articles never repeat the example\'s title.';
+            $problems[Destinations::TITLE] = 'Map the article title, so new articles never repeat the example\'s title.';
         }
 
         if ($mapped === 0) {
-            $problems[] = 'Map at least one field.';
+            $problems['_layout'] = 'Map at least one field.';
         }
 
         return $problems;

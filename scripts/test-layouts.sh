@@ -100,8 +100,12 @@ PY
   CTA=$(sql "$S" "SELECT id FROM joom_fields WHERE name='cta-text'"); BOX=$(sql "$S" "SELECT id FROM joom_fields WHERE name='intro-box'"); LINK=$(sql "$S" "SELECT id FROM joom_fields WHERE name='booking-link'")
   check "$S example article created" '[[ -n "$EX" ]]'
 
-  echo "-- layout saved locally; sync refused while disabled"
+  echo "-- a failed save keeps what was entered and marks the field"
   LID=$(admin "$S" layout-create '{"name":"Blog article","page_type":"informative","catid":"2"}' | head -1)
+  OUT=$(admin "$S" layout-save "$LID" "{\"example_id\":$EX,\"rules\":{\"article.text\":{\"purpose\":\"content\",\"instructions\":\"Keep this text\"},\"field.$CTA\":{\"purpose\":\"custom\",\"instructions\":\"Also kept\"}}}")
+  check "$S save without a title mapping and an unnamed custom purpose: refused, 2 fields marked, entries kept" '[[ "$OUT" == *"invalid=2 kept=all"* && $(sql "$S" "SELECT JSON_LENGTH(rules) FROM joom_novaposting_layout WHERE id=$LID") == 0 ]]'
+
+  echo "-- layout saved locally; sync refused while disabled"
   RULES="{\"article.title\":{\"purpose\":\"h1\"},\"article.text\":{\"purpose\":\"content\",\"instructions\":\"Two sections.\"},\"article.metadesc\":{\"purpose\":\"meta_description\"},\"field.$CTA\":{\"purpose\":\"custom\",\"label\":\"Call to action\",\"instructions\":\"At most six words.\",\"required\":true},\"field.$BOX\":{\"purpose\":\"omit\"},\"field.$LINK\":{\"purpose\":\"custom\",\"label\":\"Booking page\"}}"
   admin "$S" layout-save "$LID" "{\"example_id\":$EX,\"instructions\":\"Friendly tone.\",\"rules\":$RULES}" >/dev/null
   check "$S layout saved with its rules" '[[ $(sql "$S" "SELECT JSON_LENGTH(rules) FROM joom_novaposting_layout WHERE id=$LID") == 6 ]]'
