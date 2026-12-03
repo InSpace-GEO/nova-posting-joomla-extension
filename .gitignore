@@ -2,3 +2,6 @@
 /dist/
 .DS_Store
 /build-from/
+/vendor/
+.phpunit.result.cache
+__pycache__/

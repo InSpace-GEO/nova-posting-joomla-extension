@@ -1,0 +1,24 @@
+{
+    "name": "inspace-geo/nova-posting-joomla-extension",
+    "description": "Development tooling for the NOVA Posting Joomla extension (the extension itself has no Composer dependencies).",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": ">=8.1"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^10.5"
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "InSpace\\Component\\NovaPosting\\Administrator\\": "src/com_novaposting/administrator/src/",
+            "InSpace\\Component\\NovaPosting\\Tests\\": "tests/unit/"
+        }
+    },
+    "config": {
+        "sort-packages": true,
+        "platform": {
+            "php": "8.1.0"
+        }
+    }
+}

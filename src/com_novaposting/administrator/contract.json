@@ -1,0 +1,676 @@
+{
+ "components": {
+  "schemas": {
+   "ConflictEnvelope": {
+    "additionalProperties": false,
+    "properties": {
+     "error": {
+      "additionalProperties": false,
+      "properties": {
+       "code": {
+        "enum": [
+         "conflict"
+        ],
+        "type": "string"
+       },
+       "message": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "code"
+      ],
+      "type": "object"
+     }
+    },
+    "required": [
+     "error"
+    ],
+    "type": "object"
+   },
+   "ConnectorEventAccepted": {
+    "additionalProperties": false,
+    "properties": {
+     "accepted_at": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "attempt_id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "delivery_id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "event_id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "received_complete",
+       "pull_failed",
+       "publication_succeeded",
+       "publication_failed"
+      ],
+      "type": "string"
+     },
+     "site_id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "status": {
+      "description": "Event accepted and awaiting processing.",
+      "enum": [
+       "pending"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "event_id",
+     "kind",
+     "site_id",
+     "delivery_id",
+     "attempt_id",
+     "accepted_at",
+     "status"
+    ],
+    "type": "object"
+   },
+   "ConnectorEventInput": {
+    "additionalProperties": false,
+    "properties": {
+     "attempt_id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "content_item_version_id": {
+      "pattern": "^[1-9][0-9]{0,18}$",
+      "type": "string"
+     },
+     "delivery_etag": {
+      "pattern": "^\"[0-9a-f]{64}\"$",
+      "type": "string"
+     },
+     "delivery_id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "event_id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "received_complete",
+       "pull_failed",
+       "publication_succeeded",
+       "publication_failed"
+      ],
+      "type": "string"
+     },
+     "publication": {
+      "$ref": "#/components/schemas/ConnectorPublication"
+     },
+     "publication_ref": {
+      "description": "Connector attestation reference required only for publication_succeeded.",
+      "maxLength": 1024,
+      "minLength": 1,
+      "type": "string"
+     },
+     "published_at": {
+      "description": "Required only for publication_succeeded.",
+      "format": "date-time",
+      "type": "string"
+     },
+     "reason": {
+      "description": "Required only for pull_failed or publication_failed.",
+      "maxLength": 1024,
+      "minLength": 1,
+      "type": "string"
+     },
+     "site_id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "source_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+     },
+     "version_number": {
+      "minimum": 1,
+      "type": "integer"
+     }
+    },
+    "required": [
+     "event_id",
+     "kind",
+     "site_id",
+     "delivery_id",
+     "content_item_version_id",
+     "version_number",
+     "source_sha256",
+     "attempt_id",
+     "delivery_etag"
+    ],
+    "type": "object"
+   },
+   "ConnectorPublication": {
+    "additionalProperties": false,
+    "description": "Optional URL report, allowed only on publication_succeeded. Connectors that do not report URLs omit it; publishing is unaffected.",
+    "properties": {
+     "canonical": {
+      "description": "Canonical URL, when the CMS knows it.",
+      "maxLength": 2048,
+      "pattern": "^https?://[^/?#@\\s]+(?:[/?][^#\\s]*)?$",
+      "type": "string"
+     },
+     "cms_status": {
+      "description": "Native CMS status, for example publish or draft.",
+      "maxLength": 64,
+      "minLength": 1,
+      "type": "string"
+     },
+     "intended_url": {
+      "description": "The delivery URL, echoed back.",
+      "maxLength": 2048,
+      "pattern": "^https?://[^/?#@\\s]+(?:[/?][^#\\s]*)?$",
+      "type": "string"
+     },
+     "language": {
+      "description": "Language of the reported item. When sent it must equal the delivery language.",
+      "maxLength": 35,
+      "pattern": "^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$",
+      "type": "string"
+     },
+     "native": {
+      "additionalProperties": false,
+      "description": "CMS object identity, for connectors that have a stable native ID.",
+      "properties": {
+       "id": {
+        "maxLength": 128,
+        "minLength": 1,
+        "type": "string"
+       },
+       "system": {
+        "pattern": "^[a-z0-9][a-z0-9_.-]{0,63}$",
+        "type": "string"
+       },
+       "type": {
+        "maxLength": 64,
+        "minLength": 1,
+        "type": "string"
+       }
+      },
+      "required": [
+       "system",
+       "type",
+       "id"
+      ],
+      "type": "object"
+     },
+     "noindex": {
+      "description": "Whether the item is excluded from indexing, when the CMS knows it.",
+      "type": "boolean"
+     },
+     "observed_at": {
+      "description": "When the connector read the URL.",
+      "format": "date-time",
+      "type": "string"
+     },
+     "url": {
+      "description": "Absolute URL the item actually has in the CMS. For unpublished items, the URL it will get when published. It must identify the item by its path: when only a query string does (for example WordPress plain permalinks, /?p=123), omit publication. Such a report is accepted but not forwarded.",
+      "maxLength": 2048,
+      "pattern": "^https?://[^/?#@\\s]+(?:[/?][^#\\s]*)?$",
+      "type": "string"
+     },
+     "url_status": {
+      "description": "final when the item is publicly published; provisional for draft, scheduled, pending or private items.",
+      "enum": [
+       "final",
+       "provisional"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "url",
+     "url_status"
+    ],
+    "type": "object"
+   },
+   "Delivery": {
+    "additionalProperties": false,
+    "description": "Delivery identity, content and saved publishing configuration. Content uses destination field IDs when configured, or canonical source names without a template. Missing replacement values are omitted; original empty strings and arrays are preserved.",
+    "properties": {
+     "client_id": {
+      "type": "string"
+     },
+     "configuration": {
+      "$ref": "#/components/schemas/DeliveryConfiguration"
+     },
+     "content": {
+      "additionalProperties": {
+       "oneOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        }
+       ]
+      },
+      "propertyNames": {
+       "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "type": "object"
+     },
+     "content_item_id": {
+      "type": "string"
+     },
+     "content_item_version_id": {
+      "type": "string"
+     },
+     "domain_id": {
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "language": {
+      "nullable": true,
+      "type": "string"
+     },
+     "monthly_strategy_item_id": {
+      "type": "string"
+     },
+     "page_type_frontend": {
+      "nullable": true,
+      "type": "string"
+     },
+     "publication_status": {
+      "$ref": "#/components/schemas/PublicationStatus"
+     },
+     "schedule_id": {
+      "nullable": true,
+      "type": "string"
+     },
+     "schedule_status": {
+      "nullable": true,
+      "type": "string"
+     },
+     "site_id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "source_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+     },
+     "upload_date": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "url": {
+      "nullable": true,
+      "type": "string"
+     },
+     "url_family": {
+      "$ref": "#/components/schemas/PublishingUrlFamily"
+     },
+     "url_id": {
+      "type": "string"
+     },
+     "version_number": {
+      "minimum": 1,
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "site_id",
+     "client_id",
+     "domain_id",
+     "url_id",
+     "url",
+     "page_type_frontend",
+     "language",
+     "content_item_id",
+     "content_item_version_id",
+     "version_number",
+     "source_sha256",
+     "configuration",
+     "content"
+    ],
+    "type": "object"
+   },
+   "DeliveryConfiguration": {
+    "additionalProperties": false,
+    "nullable": true,
+    "properties": {
+     "fields": {
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "constraints": {
+         "additionalProperties": false,
+         "properties": {
+          "max_items": {
+           "maximum": 500,
+           "minimum": 0,
+           "type": "integer"
+          },
+          "max_length": {
+           "maximum": 100000,
+           "minimum": 1,
+           "type": "integer"
+          },
+          "min_items": {
+           "maximum": 500,
+           "minimum": 0,
+           "type": "integer"
+          }
+         },
+         "type": "object"
+        },
+        "id": {
+         "pattern": "^[a-z][a-z0-9_]*$",
+         "type": "string"
+        },
+        "label": {
+         "type": "string"
+        },
+        "required": {
+         "type": "boolean"
+        },
+        "value_type": {
+         "enum": [
+          "text",
+          "rich_text",
+          "url",
+          "email",
+          "image",
+          "list"
+         ],
+         "type": "string"
+        }
+       },
+       "required": [
+        "id",
+        "label",
+        "value_type",
+        "required"
+       ],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "groups": {
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "capacity": {
+         "maximum": 500,
+         "minimum": 1,
+         "type": "integer"
+        },
+        "id": {
+         "format": "uuid",
+         "type": "string"
+        },
+        "label": {
+         "type": "string"
+        },
+        "slots": {
+         "items": {
+          "additionalProperties": false,
+          "properties": {
+           "field_ids": {
+            "items": {
+             "pattern": "^[a-z][a-z0-9_]*$",
+             "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+           },
+           "id": {
+            "format": "uuid",
+            "type": "string"
+           },
+           "ordinal": {
+            "maximum": 499,
+            "minimum": 0,
+            "type": "integer"
+           }
+          },
+          "required": [
+           "id",
+           "ordinal",
+           "field_ids"
+          ],
+          "type": "object"
+         },
+         "type": "array"
+        }
+       },
+       "required": [
+        "id",
+        "label",
+        "capacity",
+        "slots"
+       ],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "id": {
+      "format": "uuid",
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "page_type": {
+      "type": "string"
+     },
+     "revision": {
+      "minimum": 1,
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "page_type",
+     "revision",
+     "fields",
+     "groups"
+    ],
+    "type": "object"
+   },
+   "DeliveryPage": {
+    "additionalProperties": false,
+    "properties": {
+     "items": {
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "content_item_version_id": {
+         "type": "string"
+        },
+        "created_at": {
+         "format": "date-time",
+         "type": "string"
+        },
+        "id": {
+         "format": "uuid",
+         "type": "string"
+        },
+        "source_sha256": {
+         "pattern": "^[0-9a-f]{64}$",
+         "type": "string"
+        }
+       },
+       "required": [
+        "id",
+        "content_item_version_id",
+        "source_sha256",
+        "created_at"
+       ],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "next_cursor": {
+      "description": "Save this polling checkpoint after recording all returned items, including on the final nonempty page. Empty pages echo the supplied cursor, or return null without one. Fetch delivery IDs that appear again to obtain the current attempt header.",
+      "nullable": true,
+      "type": "string"
+     }
+    },
+    "required": [
+     "items",
+     "next_cursor"
+    ],
+    "type": "object"
+   },
+   "DeliveryPayloadPurgedError": {
+    "additionalProperties": false,
+    "properties": {
+     "error": {
+      "additionalProperties": false,
+      "properties": {
+       "code": {
+        "const": "payload_purged",
+        "type": "string"
+       },
+       "message": {
+        "const": "payload_purged",
+        "type": "string"
+       }
+      },
+      "required": [
+       "code",
+       "message"
+      ],
+      "type": "object"
+     }
+    },
+    "required": [
+     "error"
+    ],
+    "type": "object"
+   },
+   "DeliverySupersededError": {
+    "additionalProperties": false,
+    "properties": {
+     "error": {
+      "additionalProperties": false,
+      "properties": {
+       "code": {
+        "const": "superseded",
+        "type": "string"
+       },
+       "message": {
+        "const": "superseded",
+        "type": "string"
+       }
+      },
+      "required": [
+       "code",
+       "message"
+      ],
+      "type": "object"
+     }
+    },
+    "required": [
+     "error"
+    ],
+    "type": "object"
+   },
+   "ErrorEnvelope": {
+    "additionalProperties": false,
+    "properties": {
+     "error": {
+      "additionalProperties": false,
+      "properties": {
+       "code": {
+        "enum": [
+         "invalid_request",
+         "unauthorized",
+         "forbidden",
+         "not_found",
+         "rate_limited",
+         "unavailable",
+         "response_contract_violation",
+         "plugin_version_missing",
+         "plugin_version_malformed",
+         "plugin_version_unsupported"
+        ],
+        "type": "string"
+       },
+       "message": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "code"
+      ],
+      "type": "object"
+     }
+    },
+    "required": [
+     "error"
+    ],
+    "type": "object"
+   },
+   "PublicationStatus": {
+    "description": "How the connector leaves the page it writes, frozen from the backend's optional publishing.status (ADR 0037). Absent: the connector's own configuration decides.",
+    "enum": [
+     "draft",
+     "publish"
+    ],
+    "type": "string"
+   },
+   "PublishingUrlFamily": {
+    "additionalProperties": false,
+    "description": "Frozen CMS relationship context for independently localized URLs. Does not replace this item's URL, language, content or ownership. Only emit after every receiving connector for the site supports this optional field.",
+    "properties": {
+     "primary_language": {
+      "maxLength": 64,
+      "minLength": 2,
+      "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$",
+      "type": "string"
+     },
+     "primary_url": {
+      "maxLength": 8192,
+      "minLength": 1,
+      "type": "string"
+     },
+     "primary_url_id": {
+      "pattern": "^[1-9][0-9]{0,18}$",
+      "type": "string"
+     },
+     "url_group_id": {
+      "pattern": "^[1-9][0-9]{0,18}$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "url_group_id",
+     "primary_url_id",
+     "primary_url",
+     "primary_language"
+    ],
+    "type": "object"
+   }
+  }
+ },
+ "openapi_version": "0.2.0",
+ "source": "posting-service service/openapi/external.openapi.yaml"
+}
