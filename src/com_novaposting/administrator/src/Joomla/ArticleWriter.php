@@ -127,8 +127,9 @@ final class ArticleWriter implements Writer
         $model = $this->app->bootComponent('com_content')->getMVCFactory()->createModel('Article', 'Administrator', ['ignore_request' => true]);
 
         if (!$model->save($data)) {
-            // A refusal normally comes before anything is stored (Table::check, content plugins).
-            // If the row was stored anyway, the marker shows it and the write counts as done.
+            // A refusal normally comes before anything is stored (Table::check, onContentBeforeSave).
+            // AdminModel::save() also returns false when a content plugin throws in onContentAfterSave,
+            // after the row is stored: then the marker shows it and the write counts as done.
             $stored = $plan->targetId !== null
                 ? (($this->attribs($plan->targetId)[self::MARKER] ?? null) === $plan->witness ? $plan->targetId : null)
                 : $this->articleWithMarker($plan->witness);
