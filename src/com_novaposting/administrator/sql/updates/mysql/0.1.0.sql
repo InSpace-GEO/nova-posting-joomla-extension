@@ -1,0 +1,2 @@
+-- Baseline schema version. Must exist so Joomla records 0.1.0 in #__schemas
+-- and runs later update files (0.1.1.sql, ...) on update.

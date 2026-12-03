@@ -1,0 +1,50 @@
+# Local Joomla test sites for the NOVA Posting extension.
+# j50 = floor (Joomla 5.0 on PHP 8.1), j54 = latest 5.x, j62 = 6.2.2,
+# j44 = Joomla 4.4, used only to prove the installer refuses it.
+x-joomla-env: &joomla-env
+  JOOMLA_DB_HOST: db
+  JOOMLA_DB_USER: root
+  JOOMLA_DB_PASSWORD: example
+  JOOMLA_SITE_NAME: NOVA test
+  JOOMLA_ADMIN_USER: NOVA Admin
+  JOOMLA_ADMIN_USERNAME: admin
+  JOOMLA_ADMIN_PASSWORD: nova-local-admin-123
+  JOOMLA_ADMIN_EMAIL: admin@example.test
+
+services:
+  db:
+    image: mariadb:11.4
+    environment:
+      MARIADB_ROOT_PASSWORD: example
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      retries: 30
+
+  j50:
+    image: joomla:5.0-php8.1-apache
+    environment: { <<: *joomla-env, JOOMLA_DB_NAME: joomla50 }
+    ports: ["127.0.0.1:8150:80"]
+    depends_on: { db: { condition: service_healthy } }
+    extra_hosts: ["host.docker.internal:host-gateway"]
+
+  j54:
+    image: joomla:5.4-php8.3-apache
+    environment: { <<: *joomla-env, JOOMLA_DB_NAME: joomla54 }
+    ports: ["127.0.0.1:8154:80"]
+    depends_on: { db: { condition: service_healthy } }
+    extra_hosts: ["host.docker.internal:host-gateway"]
+
+  j62:
+    image: joomla:6.2.2-apache
+    environment: { <<: *joomla-env, JOOMLA_DB_NAME: joomla62 }
+    ports: ["127.0.0.1:8162:80"]
+    depends_on: { db: { condition: service_healthy } }
+    extra_hosts: ["host.docker.internal:host-gateway"]
+
+  j44:
+    image: joomla:4.4-php8.1-apache
+    environment: { <<: *joomla-env, JOOMLA_DB_NAME: joomla44 }
+    ports: ["127.0.0.1:8144:80"]
+    depends_on: { db: { condition: service_healthy } }
+    extra_hosts: ["host.docker.internal:host-gateway"]

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<extension type="package" method="upgrade">
+    <name>PKG_NOVAPOSTING</name>
+    <packagename>novaposting</packagename>
+    <version>@VERSION@</version>
+    <creationDate>@DATE@</creationDate>
+    <author>InSpace</author>
+    <authorUrl>https://inspace.io</authorUrl>
+    <copyright>(C) InSpace</copyright>
+    <license>Proprietary</license>
+    <description>PKG_NOVAPOSTING_XML_DESCRIPTION</description>
+    <packager>InSpace</packager>
+    <scriptfile>script.php</scriptfile>
+    <blockChildUninstall>true</blockChildUninstall>
+    <files folder="packages">
+        <file type="component" id="com_novaposting">com_novaposting.zip</file>
+        <file type="plugin" id="novaposting" group="task">plg_task_novaposting.zip</file>
+    </files>
+    <languages folder="language">
+        <language tag="en-GB">en-GB/pkg_novaposting.sys.ini</language>
+    </languages>
+    <updateservers>
+        <server type="extension" priority="1" name="NOVA Posting">@UPDATE_SERVER_URL@</server>
+    </updateservers>
+</extension>
