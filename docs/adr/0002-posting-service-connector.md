@@ -41,7 +41,7 @@ The PrestaShop module (NOVA-1428, ADR-0001 there) has the cleanest CMS-independe
      - `title` becomes the article's browser page title;
      - `meta_description` becomes `metadesc`;
      - `author_name` becomes the author alias;
-     - the main image is downloaded to `images/nova/`.
+     - the main image is downloaded to `images/nova/` and set as both the intro image (blog and category lists) and the full article image, with `image_alt` as both alt texts; the article's other image settings are kept (0.3.2).
    - On an update, a key the delivery omits leaves that article field as it is. The contract omits missing replacements and keeps original empty values.
    - The category, author and draft-only mode are site settings.
    - Deliveries with a template (`configuration` not null) are refused with `publication_failed: template_not_supported` before anything changes. V3 layout mapping comes in the next version.

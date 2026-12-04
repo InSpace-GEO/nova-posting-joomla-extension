@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.2
+
+- NOVA's main image is now set as both the intro image and the full article image, so NOVA articles show a
+  thumbnail in blog and category lists like hand-made ones. An update keeps the editor's other image settings
+  (float, class, caption) instead of replacing them.
+
 ## 0.3.1
 
 - A layout or connection save that fails keeps what was entered and marks the fields that need attention.
