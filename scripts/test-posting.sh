@@ -82,6 +82,9 @@ for S in j50 j62; do
   echo "== $S ($($P exec -T "$S" php -r 'echo PHP_VERSION;' </dev/null))"
   fake /__fake/reset >/dev/null
   admin "$S" install "$ZIP" >/dev/null || fail "$S install"
+  # Like a real blog, the article category has a menu item, so articles get path URLs that NOVA can
+  # store (without one Joomla adds ?catid=, and the extension leaves the URL report out).
+  sql "$S" "UPDATE joom_menu SET link='index.php?option=com_content&view=category&layout=blog&id=2' WHERE client_id=0 AND home=1" >/dev/null
   configure "$S" 0
 
   echo "-- disabled and idle"
@@ -99,13 +102,15 @@ for S in j50 j62; do
   check "$S rejected webhooks sent nothing" '[[ $(requests) == 0 ]]'
 
   echo "-- publish through the webhook (site request), with a slow feed"
-  announce 01 1001 '"https://example.test/blog/first-post"' '"publish"' '{"title":"First post | Brand","h1":"First post","meta_description":"Short description.","author_name":"Jane Writer","content":"<h1>First post</h1><p>Text with \"quotes\" and ë.</p><script>alert(1)</script><p onclick=\"x()\">Second</p>"}'
+  # NOVA sends the planned URL as a bare path (url.url), not an absolute URL.
+  announce 01 1001 '"/blog/first-post"' '"publish"' '{"title":"First post | Brand","h1":"First post","meta_description":"Short description.","author_name":"Jane Writer","content":"<h1>First post</h1><p>Text with \"quotes\" and ë.</p><script>alert(1)</script><p onclick=\"x()\">Second</p>"}'
   fake /__fake/faults '{"list_delay":4}' >/dev/null
   R=$(notify "$S")
   check "$S webhook answered 202 before the pass finished ($(echo "$R" | jq -r .seconds)s)" '[[ $(echo "$R" | jq -r .status) == 202 ]] && [[ $(echo "$R" | jq -r ".seconds < 2") == true ]]'
   fake /__fake/faults '{}' >/dev/null
   check "$S receipt then publication accepted" 'wait_kind 01 publication_succeeded && [[ $(kinds_for 01) == "received_complete,publication_succeeded" ]]'
   check "$S article published with title, alias, page title, meta, author alias" '[[ "$(article "$S" 1001 "CONCAT_WS(\"|\", title, alias, state, JSON_VALUE(attribs, \"$.article_page_title\"), metadesc, created_by_alias)")" == "First post|first-post|1|First post | Brand|Short description.|Jane Writer" ]]'
+  check "$S URL report: final, the article's own URL, the planned path made absolute" '[[ $(events_for 01 | jq -r "[.[] | select(.kind==\"publication_succeeded\")][0].publication | [.url_status, (.url | test(\"^http://$S/.*first-post\")), (.intended_url == \"http://$S/blog/first-post\"), .native.id] | map(tostring) | join(\"|\")") == "final|true|true|$(article "$S" 1001 c.id)" ]]'
   check "$S body has no h1, script or event handler" '! article "$S" 1001 introtext | grep -qiE "<h1|script|alert|onclick"'
   check "$S workflow association created" '[[ $(sql "$S" "SELECT COUNT(*) FROM joom_workflow_associations WHERE extension=\"com_content.article\" AND item_id=$(article "$S" 1001 c.id)") == 1 ]]'
   check "$S requests carry X-Nova-Plugin-Version $(tr -d '[:space:]' < VERSION)" '[[ $(fake /__fake/requests "" GET | jq -r "[.[].plugin_version] | unique | join(\",\")") == "$(tr -d "[:space:]" < VERSION)" ]]'

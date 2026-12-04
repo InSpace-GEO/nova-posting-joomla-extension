@@ -59,6 +59,9 @@ The PrestaShop module (NOVA-1428, ADR-0001 there) has the cleanest CMS-independe
    - The URL must come from the site router as an absolute path URL, in a web request.
    - A query-string URL (`?catid=…`, no menu item for the category) or a command-line run gives no `publication` object, as the guideline asks.
    - `native` is `{system: "joomla", type: "article", id}` and `publication_ref` is `joomla:article:<id>`.
+   - NOVA's delivery `url` is the planned path as NOVA stores it (`/my-page`), so `intended_url` is that path on the article URL's origin. Up to 0.3.2 the raw path was echoed; the contract refused it, the whole report was dropped and NOVA never recorded the published URL (fixed in 0.3.3).
+   - A report the contract would refuse is logged (`publication_report_refused`) and left out; the event is still sent.
+   - With a final URL that differs from the planned path, NOVA's backend writes the new path to the page and keeps the planned one in `url_history` (backend ADR-326-A). A provisional URL (unpublished article) is not applied.
 10. **Plain HTTP to posting-service is refused**, unless the web server sets `NOVA_POSTING_ALLOW_HTTP=1`. Only the Docker test sites in this repository set it.
 
 ## Consequences
