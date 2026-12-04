@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.3
+
+- The published URL now reaches NOVA. NOVA sends the planned URL as a path, which the extension echoed back
+  as `intended_url`; the contract requires an absolute URL, so every URL report was dropped and NOVA kept the
+  planned path. The path is now made absolute on the site's own address. When the article's real URL differs
+  from the planned one, NOVA stores it and keeps the planned path in its URL history.
+- A URL report the contract would refuse is logged (`publication_report_refused`) instead of vanishing.
+
 ## 0.3.2
 
 - NOVA's main image is now set as both the intro image and the full article image, so NOVA articles show a

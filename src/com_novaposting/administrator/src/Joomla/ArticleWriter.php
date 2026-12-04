@@ -753,27 +753,28 @@ final class ArticleWriter implements Writer
             return null;
         }
 
-        if (!preg_match('#^https?://[^/?\#]+/[^?\#]*$#D', $url)) {
+        $report = ArticlePublication::report(
+            $url,
+            (int) $article['state'],
+            $articleId,
+            $snapshot->url,
+            $snapshot->language,
+            $observedAt->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s.v\Z')
+        );
+
+        if ($report === null) {
             RunnerFactory::log('publication_url_not_a_path ' . $url);
 
             return null;
         }
 
-        $state = (int) $article['state'];
-        $report = [
-            'url' => $url,
-            'url_status' => $state === 1 ? 'final' : 'provisional',
-            'cms_status' => [1 => 'published', 0 => 'unpublished', 2 => 'archived'][$state] ?? 'unknown',
-            'native' => ['system' => 'joomla', 'type' => 'article', 'id' => (string) $articleId],
-            'observed_at' => $observedAt->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s.v\Z'),
-        ];
+        // The event drops a report the contract refuses; check here so the reason is logged.
+        $errors = RunnerFactory::validator()->validate('ConnectorPublication', json_decode((string) json_encode($report, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)));
 
-        if ($snapshot->url !== null) {
-            $report['intended_url'] = $snapshot->url;
-        }
+        if ($errors !== []) {
+            RunnerFactory::log('publication_report_refused ' . implode('; ', $errors));
 
-        if ($snapshot->language !== null && $snapshot->language !== '') {
-            $report['language'] = $snapshot->language;
+            return null;
         }
 
         return $report;
