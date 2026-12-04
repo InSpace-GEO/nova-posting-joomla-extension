@@ -128,7 +128,11 @@ final class ArticleWriter implements Writer
         $image = $spec['image_url'] !== '' ? $this->downloadImage($spec['image_url']) : null;
 
         if ($image !== null) {
-            $data['images'] = ['image_fulltext' => $image, 'image_fulltext_alt' => (string) ($snapshot->text('image_alt') ?? '')];
+            $data['images'] = ArticleImages::withMainImage(
+                $existing !== null ? $this->images((int) $existing['id']) : null,
+                $image,
+                (string) ($snapshot->text('image_alt') ?? '')
+            );
         }
 
         self::defineComponentPaths();
@@ -631,6 +635,19 @@ final class ArticleWriter implements Writer
         $row = $this->db->setQuery($query)->loadAssoc();
 
         return \is_array($row) ? $row : null;
+    }
+
+    /** The article's current `images` JSON, so an update keeps the image settings NOVA does not set. */
+    private function images(int $id): ?string
+    {
+        $query = $this->db->createQuery()
+            ->select($this->db->quoteName('images'))
+            ->from($this->db->quoteName('#__content'))
+            ->where($this->db->quoteName('id') . ' = :id')
+            ->bind(':id', $id, ParameterType::INTEGER);
+        $images = $this->db->setQuery($query)->loadResult();
+
+        return \is_string($images) ? $images : null;
     }
 
     /** @return array<string, mixed> */

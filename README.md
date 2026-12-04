@@ -51,7 +51,7 @@ How a delivery becomes an article:
 | `title` | Browser page title (article options) |
 | `meta_description` | Meta description |
 | `author_name` | Author alias |
-| `image_url`, `image_alt` | Full-text image, downloaded to `images/nova/` (HTTPS, up to 10 MB) |
+| `image_url`, `image_alt` | Intro image and full article image, downloaded to `images/nova/` (HTTPS, up to 10 MB) |
 | `language` | The matching published content language, else All |
 | `publication_status` | `draft`, draft-only mode and NOVA demo URLs give an unpublished article; a published article is never unpublished |
 
